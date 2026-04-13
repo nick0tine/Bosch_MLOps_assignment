@@ -3,15 +3,18 @@
 Main training entrypoint. Hydra-config driven E2E MLOps pipeline.
 Usage: python scripts/train.py
 Overrides: python scripts/train.py training.epochs=10
+Dry-run:   python scripts/train.py common.dry_run=true
 """
 
 from __future__ import annotations
+
+import time
+from pathlib import Path
 
 import hydra
 import torch
 from omegaconf import DictConfig, OmegaConf
 from rich.console import Console
-
 from src.data_ingestion.blob_reader import ingest_data
 from src.pre_processing.ray_preprocessor import preprocess_pipeline
 from src.training.trainer import BiometricTrainer
@@ -33,15 +36,21 @@ def main(cfg: DictConfig) -> None:
     console.print("🚀 Starting pipeline with config:", style="bold blue")
     console.print(OmegaConf.to_yaml(cfg), width=100)
 
+    # Dry-run: validate config and exit without executing the pipeline
+    if getattr(cfg.common, "dry_run", False):
+        console.print("✅ Dry-run complete — config validated, pipeline not executed.", style="bold yellow")
+        return
+
     # Stage 1: Data Ingestion
     log.info("📥 Stage 1: Data Ingestion")
     ingested = ingest_data(cfg.data_ingestion)
 
     # Stage 2: Preprocessing (parallel Ray/local)
     log.info("🔄 Stage 2: Parallel Preprocessing")
+    output_dir = getattr(cfg.pre_processing, "output_dir", "data/processed")
     processed_meta = preprocess_pipeline(
         records=ingested,
-        output_dir="data/processed",
+        output_dir=output_dir,
         use_ray=True,
     )
 
@@ -49,7 +58,7 @@ def main(cfg: DictConfig) -> None:
     fe_start = time.time()
     log.info("⚙️ Stage 3: Feature Engineering")
     from src.feature_eng.fusion import create_dataloaders
-    manifest_path = Path("data/processed/processed_manifest.parquet")
+    manifest_path = Path(output_dir) / "processed_manifest.parquet"
     dataloaders = create_dataloaders(str(manifest_path))
     feature_summary = {
         "enabled": True,

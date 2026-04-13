@@ -6,11 +6,11 @@ from typing import Any, Dict, List
 
 import pyarrow.parquet as pq
 import torch
-from torch.utils.data import Dataset, DataLoader
-from torchvision import transforms
 import torch.nn.functional as F
-
+from PIL import Image
 from src.models.biometric_model import build_model  # For num_classes ref
+from torch.utils.data import DataLoader, Dataset
+from torchvision import transforms
 
 log = logging.getLogger(__name__)
 

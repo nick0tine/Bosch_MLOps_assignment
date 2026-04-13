@@ -1,3 +1,4 @@
+output_dir: data/processed
 image_size: [224, 224]
 normalize:
   iris: [0.485, 0.456, 0.406]

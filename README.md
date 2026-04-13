@@ -3,6 +3,7 @@
 Production-oriented, modular, and scalable MLOps scaffold for multimodal biometric recognition (iris + fingerprint) with strong focus on architecture, Python engineering quality, and lifecycle separation.
 
 This repository is designed around **stage-wise ownership**:
+
 - `data_ingestion`
 - `pre_processing`
 - `feature_eng`
@@ -10,6 +11,7 @@ This repository is designed around **stage-wise ownership**:
 - `post_processing`
 
 Each stage has:
+
 1. Independent module(s)
 2. Independent Hydra config group
 3. Dedicated README with usage/contract
@@ -117,18 +119,41 @@ flowchart TD
 
 ## 4.2 Create environment (recommended)
 
-Windows PowerShell:
-```powershell
-uv venv C:\Users\Nikhil\.venvs\bosch_mlops_py311 --python 3.11
+**Using `uv` (recommended):**
+
+```bash
+uv venv .venv --python 3.11
+```
+
+**Using standard `venv`:**
+
+```bash
+python -m venv .venv
 ```
 
 ## 4.3 Install dependencies
 
-```powershell
-uv pip install --python C:\Users\Nikhil\.venvs\bosch_mlops_py311\Scripts\python.exe -r requirements.txt
+**Using `uv`:**
+
+```bash
+uv pip install -r requirements.txt
+```
+
+**Using `pip`:**
+
+```bash
+pip install -r requirements.txt
 ```
 
 ## 4.4 Optional: set PYTHONPATH for direct script execution
+
+**Linux / macOS:**
+
+```bash
+export PYTHONPATH=.
+```
+
+**Windows PowerShell:**
 
 ```powershell
 $env:PYTHONPATH='.'
@@ -148,8 +173,9 @@ It composes stage configs:
 - `post_processing=default`
 
 Example override:
-```powershell
-C:\Users\Nikhil\.venvs\bosch_mlops_py311\Scripts\python.exe scripts/train.py training.epochs=10 data_ingestion.source=local
+
+```bash
+PYTHONPATH=. python scripts/train.py training.epochs=10 data_ingestion.source=local
 ```
 
 ---
@@ -162,8 +188,15 @@ Dataset:
 https://www.kaggle.com/datasets/ninadmehendale/multimodal-iris-fingerprint-biometric-data
 
 Use script:
-```powershell
-C:\Users\Nikhil\.venvs\bosch_mlops_py311\Scripts\python.exe scripts/download_data.py
+
+```bash
+PYTHONPATH=. python scripts/download_data.py
+```
+
+Override dataset or destination via environment variables if needed:
+
+```bash
+KAGGLE_DATASET_SLUG=owner/dataset-name DATA_RAW_DIR=data/raw python scripts/download_data.py
 ```
 
 ## 6.2 Local structure expected by ingestion (default path)
@@ -186,19 +219,24 @@ data/raw/
 
 ## 7.1 Validate Hydra wiring
 
-```powershell
-$env:PYTHONPATH='.'
-C:\Users\Nikhil\.venvs\bosch_mlops_py311\Scripts\python.exe scripts/train.py --help
+```bash
+PYTHONPATH=. python scripts/train.py --help
 ```
 
 ## 7.2 Run full pipeline
 
-```powershell
-$env:PYTHONPATH='.'
-C:\Users\Nikhil\.venvs\bosch_mlops_py311\Scripts\python.exe scripts/train.py
+```bash
+PYTHONPATH=. python scripts/train.py
+```
+
+Dry-run (config validation only, no execution):
+
+```bash
+PYTHONPATH=. python scripts/train.py common.dry_run=true
 ```
 
 Current flow in `scripts/train.py`:
+
 1. Stage 1: Ingestion
 2. Stage 2: Pre-processing
 3. Stage 3: Feature engineering (placeholder)
@@ -230,14 +268,27 @@ Each describes purpose, interfaces, expected inputs/outputs, and extension point
 
 ---
 
-## 10) Testing Guidance
+## 10) Testing
 
-Recommended order:
-1. Import sanity checks (`hydra`, `ray`, `pyarrow`, `torch`, `mlflow`)
-2. Hydra config validation (`scripts/train.py --help`)
-3. Dry run with local sample data
-4. End-to-end run
-5. Extend with `pytest` unit tests per stage
+Run the test suite:
+
+```bash
+PYTHONPATH=. pytest tests/ -v --tb=short
+```
+
+Test coverage includes:
+
+- Model shape contracts (`tests/test_model.py`)
+- Local data ingestion and record schema (`tests/test_data_ingestion.py`)
+- Ray/local preprocessing pipeline (`tests/test_preprocessing.py`)
+
+Recommended validation order:
+
+1. Import sanity: `python -c "import torch, ray, hydra, mlflow, pyarrow"`
+2. Hydra config: `python scripts/train.py --help`
+3. Dry-run: `PYTHONPATH=. python scripts/train.py common.dry_run=true`
+4. Unit tests: `pytest tests/ -v`
+5. Full end-to-end run with real data
 
 ---
 
@@ -250,17 +301,20 @@ Recommended order:
 ✅ MLflow experiment tracking (params/metrics/models)  
 ✅ Checkpointing best val_acc  
 ✅ GitHub Actions CI (lint/pytest/dry-run)  
+✅ GitHub Actions CD (Docker build & publish, release automation)
 
 Remaining extens: Real labels from dataset metadata, Ray Train for dist training, SQL queries on parquet.
 
 ## 12) Performance Analysis & Bottlenecks
 
 **Example Metrics** (synthetic data, epochs=2):
+
 - Preprocess Ray: 4x speedup vs local (I/O bound)
 - DataLoader throughput: 150-300 img/s (GPU/CPU workers)
 - Training: 50-100 samples/s (batch=32, ResNet18 fusion)
 
 **Trade-offs**:
+
 - Ray overhead small datasets (<10k); shines on large multimodal.
 - DataLoader num_workers=8 optimal; higher risks OOM.
 - PyArrow parquet: Fast random access vs raw images.
