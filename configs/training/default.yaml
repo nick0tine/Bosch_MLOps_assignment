@@ -1,0 +1,6 @@
+epochs: 50
+lr: 0.001
+batch_size: 32
+optimizer: adamw
+num_classes: 2
+model_registry: local  # local, mlflow, azure_ml

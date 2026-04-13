@@ -1,0 +1,2 @@
+fusion: concat  # concat, attention
+dropout: 0.5

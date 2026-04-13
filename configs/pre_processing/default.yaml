@@ -1,0 +1,7 @@
+image_size: [224, 224]
+normalize:
+  iris: [0.485, 0.456, 0.406]
+  fingerprint: [0.485, 0.456, 0.406]
+ray:
+  max_tasks: 100
+  concurrency_groups: 4

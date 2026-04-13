@@ -1,0 +1,7 @@
+source: local  # local, azure_blob, adls
+local_path: data/raw
+azure:
+  account_url: ${keyvault:storage_account_url}
+  container: multimodal-data
+  use_keyvault: true
+batch_size: 1000

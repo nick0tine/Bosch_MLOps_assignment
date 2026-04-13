@@ -1,0 +1,87 @@
+#!/usr/bin/env python
+"""
+Main training entrypoint. Hydra-config driven E2E MLOps pipeline.
+Usage: python scripts/train.py
+Overrides: python scripts/train.py training.epochs=10
+"""
+
+from __future__ import annotations
+
+import hydra
+import torch
+from omegaconf import DictConfig, OmegaConf
+from rich.console import Console
+
+from src.data_ingestion.blob_reader import ingest_data
+from src.pre_processing.ray_preprocessor import preprocess_pipeline
+from src.training.trainer import BiometricTrainer
+from src.utils.logger import setup_hydra_logging
+
+console = Console()
+
+
+@hydra.main(version_base=None, config_path="../configs", config_name="defaults")
+def main(cfg: DictConfig) -> None:
+    log = setup_hydra_logging()
+
+    # Reproducibility
+    seed = int(getattr(cfg.common, "seed", 42))
+    torch.manual_seed(seed)
+    if torch.cuda.is_available():
+        torch.cuda.manual_seed_all(seed)
+
+    console.print("🚀 Starting pipeline with config:", style="bold blue")
+    console.print(OmegaConf.to_yaml(cfg), width=100)
+
+    # Stage 1: Data Ingestion
+    log.info("📥 Stage 1: Data Ingestion")
+    ingested = ingest_data(cfg.data_ingestion)
+
+    # Stage 2: Preprocessing (parallel Ray/local)
+    log.info("🔄 Stage 2: Parallel Preprocessing")
+    processed_meta = preprocess_pipeline(
+        records=ingested,
+        output_dir="data/processed",
+        use_ray=True,
+    )
+
+    # Stage 3: Feature Engineering (multimodal fusion Dataset)
+    fe_start = time.time()
+    log.info("⚙️ Stage 3: Feature Engineering")
+    from src.feature_eng.fusion import create_dataloaders
+    manifest_path = Path("data/processed/processed_manifest.parquet")
+    dataloaders = create_dataloaders(str(manifest_path))
+    feature_summary = {
+        "enabled": True,
+        "strategy": "torch.Dataset + fusion",
+        "dataset_size": len(dataloaders["train"].dataset),
+        "dataloader_workers": dataloaders["train"].num_workers,
+        "stage_time_sec": time.time() - fe_start,
+    }
+
+    # Stage 4: Training
+    log.info("🏋️ Stage 4: Model Training")
+    trainer = BiometricTrainer(cfg)
+    train_result = trainer.run()
+
+    # Stage 5: Post-processing
+    log.info("📤 Stage 5: Post Processing / Registry")
+    post_summary = {
+        "storage": getattr(cfg.post_processing, "storage", "local"),
+        "registry": getattr(cfg.training, "model_registry", "local"),
+    }
+
+    console.print("✅ Pipeline complete!", style="bold green")
+    console.print(
+        {
+            "ingested_samples": len(ingested),
+            "processed": processed_meta,
+            "training": train_result.__dict__,
+            "features": feature_summary,
+            "post_processing": post_summary,
+        }
+    )
+
+
+if __name__ == "__main__":
+    main()

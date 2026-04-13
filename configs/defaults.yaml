@@ -1,0 +1,49 @@
+# Hydra defaults list - stage overrides
+defaults:
+  - data_ingestion: default
+  - pre_processing: default
+  - feature_eng: default
+  - training: default
+  - post_processing: default
+  - _self_
+
+common:
+  seed: 42
+  device: cuda
+  num_workers: 8
+  ray:
+    num_cpus: 4
+    object_store_memory: 2000000000  # 2GB
+
+data_ingestion:
+  source: local  # local, azure_blob, adls
+  local_path: data/raw
+  azure:
+    account_url: ${keyvault:storage_account_url}  # KeyVault ref
+    container: multimodal-data
+    use_keyvault: true
+  batch_size: 1000
+
+pre_processing:
+  image_size: [224, 224]
+  normalize:
+    iris: [0.485, 0.456, 0.406]
+    fingerprint: [0.485, 0.456, 0.406]
+  ray:
+    max_tasks: 100
+    concurrency_groups: 4
+
+feature_eng:
+  fusion: concat  # concat, attention
+  dropout: 0.5
+
+training:
+  epochs: 50
+  lr: 0.001
+  batch_size: 32
+  optimizer: adamw
+  model_registry: local  # local, mlflow, azure_ml
+
+post_processing:
+  export_format: torchscript
+  storage: local  # local, azure_blob

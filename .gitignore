@@ -1,0 +1,46 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+*.egg
+
+# Virtual environments
+venv/
+.venv/
+.venv-py311/
+env/
+ENV/
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Data & Outputs
+data/raw/
+data/processed/
+outputs/
+wandb/
+mlruns/
+.hydra/
+
+# Logs
+*.log
+logs/
+
+# Env vars
+.env
+.env.local
+
+# Azure
+azureml/
+*.pkl
+*.h5

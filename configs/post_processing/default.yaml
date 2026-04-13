@@ -1,0 +1,2 @@
+export_format: torchscript
+storage: local  # local, azure_blob
