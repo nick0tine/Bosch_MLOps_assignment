@@ -5,6 +5,7 @@ defaults:
   - feature_eng: default
   - training: default
   - post_processing: default
+  - ray_cluster: local   # switch to 'azure' for cloud GPU
   - _self_
 
 common:
@@ -12,9 +13,11 @@ common:
   device: cuda
   dry_run: false  # Set to true for config validation without pipeline execution
   num_workers: 8
-  ray:
-    num_cpus: 4
-    object_store_memory: 2000000000  # 2GB
+
+mlflow:
+  # Set MLFLOW_TRACKING_URI env var to point at a remote server.
+  # Leave empty to use the local mlruns/ directory.
+  tracking_uri: ""   # e.g. http://mlflow-server:5000 or azureml
 
 data_ingestion:
   source: local  # local, azure_blob, adls

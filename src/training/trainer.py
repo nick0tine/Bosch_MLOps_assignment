@@ -2,15 +2,16 @@
 
 from __future__ import annotations
 
-import time
-import mlflow
-import mlflow.pytorch
-import numpy as np
-from dataclasses import dataclass
 import logging
+import os
+import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict
 
+import mlflow
+import mlflow.pytorch
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.optim as optim
@@ -24,6 +25,7 @@ class TrainResult:
     status: str
     epochs: int
     metrics: Dict[str, Any]
+    run_id: str = ""  # MLflow run-id; empty when tracking is disabled
 
 
 class BiometricTrainer:
@@ -31,6 +33,7 @@ class BiometricTrainer:
 
     def __init__(self, cfg):
         self.cfg = cfg
+        self._last_model = None  # populated after run(); used by post-processing
 
     def run(self) -> TrainResult:
         """Full reproducible training loop with perf metrics, checkpointing, MLflow."""
@@ -58,6 +61,7 @@ class BiometricTrainer:
         
         # Model/Optimizer/Loss
         model = build_model(num_classes=num_classes).to(device)
+        self._last_model = model  # expose for post-processing stage
         optimizer = optim.AdamW(model.parameters(), lr=lr)
         criterion = nn.CrossEntropyLoss()
         
@@ -66,8 +70,11 @@ class BiometricTrainer:
         torch.backends.cudnn.benchmark = False
         
         # MLflow
+        tracking_uri = os.getenv("MLFLOW_TRACKING_URI", "")
+        if tracking_uri:
+            mlflow.set_tracking_uri(tracking_uri)
         mlflow.set_experiment("biometric_training")
-        with mlflow.start_run():
+        with mlflow.start_run() as active_run:
             mlflow.log_params({
                 "epochs": epochs,
                 "lr": lr,
@@ -159,10 +166,12 @@ class BiometricTrainer:
             mlflow.log_metric("overall_throughput_samples_sec", overall_throughput)
             
             log.info(f"Training complete. Best Val Acc: {best_val_acc:.4f}, Overall Throughput: {overall_throughput:.2f} samples/s")
+            run_id = active_run.info.run_id
         
         return TrainResult(
             status="success",
             epochs=epochs,
+            run_id=run_id,
             metrics={
                 "best_val_acc": best_val_acc,
                 "overall_throughput": overall_throughput,

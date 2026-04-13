@@ -1,0 +1,88 @@
+# Azure ML training job with Ray runtime and on-demand GPU workers.
+#
+# Submit with:
+#   az ml job create -f infra/azure/aml_ray_job.yaml --workspace-name <ws> \
+#                    --resource-group <rg> --subscription <sub-id>
+#
+# Prerequisites:
+#   1. Azure ML workspace with a GPU compute cluster (see below).
+#   2. Python environment image pushed to Azure Container Registry (see Dockerfile).
+#   3. ADLS / Blob container with iris/ and fingerprint/ data.
+#   4. Azure Key Vault holding storage_account_url secret.
+#
+# Compute cluster creation (one-time):
+#   az ml compute create --name gpu-cluster --type AmlCompute \
+#     --size Standard_NC6s_v3 --min-instances 0 --max-instances 4 \
+#     --workspace-name <ws> --resource-group <rg>
+#   (Standard_NC6s_v3 = 6 vCPU, 112 GB RAM, 1× V100 16 GB)
+
+$schema: https://azuremlschemas.azureedge.net/latest/commandJob.schema.json
+type: command
+
+experiment_name: biometric-ray-training
+
+# ── Compute ──────────────────────────────────────────────────────────────────
+compute: azureml:gpu-cluster   # name of your AmlCompute cluster
+
+# ── Environment ──────────────────────────────────────────────────────────────
+environment:
+  # Reference a pre-built image in your ACR, or use the build context below.
+  # image: <your-acr>.azurecr.io/biometric-mlops:<tag>
+  build:
+    path: ..          # repo root (contains Dockerfile)
+
+# ── Ray distribution (on-demand GPU workers via Azure ML) ────────────────────
+# Azure ML allocates head_node_additional_ray_start_params on the job node and
+# starts worker nodes on the same compute cluster as separate processes.
+# RAY_ADDRESS is injected into every process so src/utils/ray_cluster.py
+# (mode: azure_ml) connects automatically.
+distribution:
+  type: ray
+  port: 6379
+  head_node_additional_ray_start_params:
+    num-gpus: "1"
+  worker_node_additional_ray_start_params:
+    num-gpus: "1"
+  # Scale up to 4 workers on demand; idle workers scale to 0.
+
+# ── Resources ─────────────────────────────────────────────────────────────────
+resources:
+  instance_count: 2    # head + at least 1 worker; autoscale adds more
+
+# ── Command ───────────────────────────────────────────────────────────────────
+command: >-
+  python scripts/train.py
+  ray_cluster=azure
+  data_ingestion.source=azure_blob
+  training.epochs=${{inputs.epochs}}
+  training.model_registry=${{inputs.model_registry}}
+
+# ── Inputs (overridable at submission time) ───────────────────────────────────
+inputs:
+  epochs:
+    type: integer
+    default: 50
+  model_registry:
+    type: string
+    default: azure_ml   # local | mlflow | azure_ml
+
+# ── Environment variables ─────────────────────────────────────────────────────
+environment_variables:
+  PYTHONPATH: /app
+  MLFLOW_TRACKING_URI: azureml    # use AzureML's built-in MLflow tracking
+  # The secrets below are resolved by Azure ML from Key Vault at runtime.
+  # Configure key-vault linked secrets in your workspace to avoid hardcoding.
+  # AZURE_SUBSCRIPTION_ID: <resolved from Key Vault or workspace identity>
+  # AZURE_RESOURCE_GROUP:  <resolved from Key Vault or workspace identity>
+  # AZURE_ML_WORKSPACE:    <resolved from Key Vault or workspace identity>
+
+# ── Outputs ───────────────────────────────────────────────────────────────────
+outputs:
+  checkpoints:
+    type: uri_folder
+    path: azureml://datastores/workspaceblobstore/paths/biometric/checkpoints/
+    mode: rw_mount
+  exports:
+    type: uri_folder
+    path: azureml://datastores/workspaceblobstore/paths/biometric/exports/
+    mode: rw_mount

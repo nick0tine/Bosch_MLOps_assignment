@@ -19,6 +19,7 @@ from src.data_ingestion.blob_reader import ingest_data
 from src.pre_processing.ray_preprocessor import preprocess_pipeline
 from src.training.trainer import BiometricTrainer
 from src.utils.logger import setup_hydra_logging
+from src.utils.ray_cluster import init_ray
 
 console = Console()
 
@@ -40,6 +41,9 @@ def main(cfg: DictConfig) -> None:
     if getattr(cfg.common, "dry_run", False):
         console.print("✅ Dry-run complete — config validated, pipeline not executed.", style="bold yellow")
         return
+
+    # Initialise Ray cluster (local, remote, azure_ml, or kuberay)
+    init_ray(cfg.ray_cluster)
 
     # Stage 1: Data Ingestion
     log.info("📥 Stage 1: Data Ingestion")
@@ -73,12 +77,15 @@ def main(cfg: DictConfig) -> None:
     trainer = BiometricTrainer(cfg)
     train_result = trainer.run()
 
-    # Stage 5: Post-processing
-    log.info("📤 Stage 5: Post Processing / Registry")
-    post_summary = {
-        "storage": getattr(cfg.post_processing, "storage", "local"),
-        "registry": getattr(cfg.training, "model_registry", "local"),
-    }
+    # Stage 5: Post-processing — export + registry
+    log.info("📤 Stage 5: Post-processing / Registry")
+    from src.post_processing.exporter import export_and_register
+    post_summary = export_and_register(
+        model=trainer._last_model,
+        cfg=cfg,
+        run_id=train_result.run_id,
+        model_name=getattr(cfg.training, "model_name", "BiometricFusionModel"),
+    )
 
     console.print("✅ Pipeline complete!", style="bold green")
     console.print(
