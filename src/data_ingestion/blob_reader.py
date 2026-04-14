@@ -10,8 +10,9 @@ This module implements stage-1 ingestion for the end-to-end pipeline:
 Record schema used across stages:
     {
         "id": "<sample_id>",
-        "iris_path": "<path-or-uri>",
         "fingerprint_path": "<path-or-uri>",
+        "iris_left_path": "<path-or-uri>",
+        "iris_right_path": "<path-or-uri>",
         "split": "train|val|test"
     }
 """
@@ -53,8 +54,9 @@ def ingest_data(cfg: DictConfig) -> List[Dict[str, str]]:
         List[Dict[str, str]]:
             Standardized records containing:
                 - id
-                - iris_path
                 - fingerprint_path
+                - iris_left_path
+                - iris_right_path
                 - split
 
     Raises:
@@ -62,7 +64,7 @@ def ingest_data(cfg: DictConfig) -> List[Dict[str, str]]:
 
     Notes:
         - For local ingestion, image pairing uses filename stem equality between
-          `iris/*.jpg` and `fingerprint/*.jpg`.
+          `fingerprint/*.bmp`, `iris_left/*.bmp`, `iris_right/*.bmp`.
         - If `data/processed/metadata.parquet` exists, records are enriched via
           `_merge_with_metadata`.
     """
@@ -90,35 +92,39 @@ def ingest_data(cfg: DictConfig) -> List[Dict[str, str]]:
 
 def _ingest_local(local_path: str) -> List[Dict[str, str]]:
     """
-    Discover and pair local iris/fingerprint samples by filename stem.
+    Discover and pair local multimodal samples by filename stem.
 
     Args:
         local_path: Base directory expected to contain:
-            - <local_path>/iris/*.jpg
-            - <local_path>/fingerprint/*.jpg
+            - <local_path>/fingerprint/*.bmp
+            - <local_path>/iris_left/*.bmp
+            - <local_path>/iris_right/*.bmp
 
     Returns:
         List of paired records in canonical ingestion schema.
         Returns an empty list when expected directories are missing.
     """
     base = Path(local_path)
-    iris_dir = base / "iris"
     fp_dir = base / "fingerprint"
+    il_dir = base / "iris_left"
+    ir_dir = base / "iris_right"
 
-    if not iris_dir.exists() or not fp_dir.exists():
+    if not (fp_dir.exists() and il_dir.exists() and ir_dir.exists()):
         log.warning(f"Expected dirs missing under {base}. Returning 0 samples.")
         return []
 
     records: List[Dict[str, str]] = []
-    for img in iris_dir.glob("*.jpg"):
-        sample_id = img.stem
-        fp_img = fp_dir / f"{sample_id}.jpg"
-        if fp_img.exists():
+    for fp_img in fp_dir.glob("*.bmp"):
+        sample_id = fp_img.stem
+        il_img = il_dir / f"{sample_id}.bmp"
+        ir_img = ir_dir / f"{sample_id}.bmp"
+        if il_img.exists() and ir_img.exists():
             records.append(
                 {
                     "id": sample_id,
-                    "iris_path": str(img),
                     "fingerprint_path": str(fp_img),
+                    "iris_left_path": str(il_img),
+                    "iris_right_path": str(ir_img),
                     "split": "train",
                 }
             )
@@ -127,42 +133,49 @@ def _ingest_local(local_path: str) -> List[Dict[str, str]]:
 
 def _ingest_blob(account_url: str, container: str) -> List[Dict[str, str]]:
     """
-    Discover paired iris/fingerprint objects from Azure Blob container.
+    Discover paired multimodal objects from Azure Blob container.
 
     Args:
         account_url: Azure storage account URL.
         container: Blob container containing modality prefixes:
-            - iris/
             - fingerprint/
+            - iris_left/
+            - iris_right/
 
     Returns:
         List of paired records represented as Azure-style URIs.
 
     Notes:
-        - Pairing is computed by intersecting blob stem IDs under both prefixes.
+        - Pairing is computed by intersecting stem IDs across all three prefixes.
         - This function performs listing only; no blob download is performed here.
     """
     credential = DefaultAzureCredential()
     blob_service = BlobServiceClient(account_url, credential=credential)
     container_client = blob_service.get_container_client(container)
 
-    iris_ids = set()
     fp_ids = set()
-
-    for blob in container_client.list_blobs(name_starts_with="iris/"):
-        name = Path(blob.name).name
-        iris_ids.add(Path(name).stem)
+    il_ids = set()
+    ir_ids = set()
 
     for blob in container_client.list_blobs(name_starts_with="fingerprint/"):
         name = Path(blob.name).name
         fp_ids.add(Path(name).stem)
 
-    paired = sorted(iris_ids.intersection(fp_ids))
+    for blob in container_client.list_blobs(name_starts_with="iris_left/"):
+        name = Path(blob.name).name
+        il_ids.add(Path(name).stem)
+
+    for blob in container_client.list_blobs(name_starts_with="iris_right/"):
+        name = Path(blob.name).name
+        ir_ids.add(Path(name).stem)
+
+    paired = sorted(fp_ids.intersection(il_ids, ir_ids))
     return [
         {
             "id": sid,
-            "iris_path": f"azure://{container}/iris/{sid}.jpg",
-            "fingerprint_path": f"azure://{container}/fingerprint/{sid}.jpg",
+            "fingerprint_path": f"azure://{container}/fingerprint/{sid}.bmp",
+            "iris_left_path": f"azure://{container}/iris_left/{sid}.bmp",
+            "iris_right_path": f"azure://{container}/iris_right/{sid}.bmp",
             "split": "train",
         }
         for sid in paired

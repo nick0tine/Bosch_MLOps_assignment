@@ -9,8 +9,9 @@ from src.pre_processing.ray_preprocessor import _process_one_local, preprocess_p
 def _make_sample(stem: str, split: str = "train") -> dict:
     return {
         "id": stem,
-        "iris_path": f"data/raw/iris/{stem}.jpg",
-        "fingerprint_path": f"data/raw/fingerprint/{stem}.jpg",
+        "fingerprint_path": f"data/raw/fingerprint/{stem}.bmp",
+        "iris_left_path": f"data/raw/iris_left/{stem}.bmp",
+        "iris_right_path": f"data/raw/iris_right/{stem}.bmp",
         "split": split,
     }
 
@@ -18,22 +19,23 @@ def _make_sample(stem: str, split: str = "train") -> dict:
 def test_process_one_local_output_keys():
     sample = _make_sample("001")
     result = _process_one_local(sample)
-    assert {"id", "iris_path", "fingerprint_path", "split", "status"}.issubset(result.keys())
+    assert {"id", "fingerprint_path", "iris_left_path", "iris_right_path", "split", "status"}.issubset(result.keys())
 
 
 def test_process_one_local_values_preserved():
     sample = _make_sample("001")
     result = _process_one_local(sample)
     assert result["id"] == "001"
-    assert result["iris_path"] == sample["iris_path"]
     assert result["fingerprint_path"] == sample["fingerprint_path"]
+    assert result["iris_left_path"] == sample["iris_left_path"]
+    assert result["iris_right_path"] == sample["iris_right_path"]
     assert result["split"] == "train"
     assert result["status"] == "processed"
 
 
 def test_process_one_local_default_split():
     """Missing split key should default to 'train'."""
-    sample = {"id": "002", "iris_path": "i.jpg", "fingerprint_path": "f.jpg"}
+    sample = {"id": "002", "fingerprint_path": "f.bmp", "iris_left_path": "il.bmp", "iris_right_path": "ir.bmp"}
     result = _process_one_local(sample)
     assert result["split"] == "train"
 

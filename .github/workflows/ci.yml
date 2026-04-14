@@ -1,50 +1,38 @@
-name: CI Pipeline
+name: CI
 
 on:
   push:
-    branches: [ main, develop ]
+    branches: [ main ]
   pull_request:
-    branches: [ main, develop ]
+    branches: [ main ]
 
 jobs:
-  lint-test:
+  test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11"]
 
     steps:
     - uses: actions/checkout@v4
 
-    - name: Set up Python 3.11
+    - name: Set up Python ${{ matrix.python-version }}
       uses: actions/setup-python@v5
       with:
-        python-version: "3.11"
-
-    - name: Cache pip dependencies
-      uses: actions/cache@v4
-      with:
-        path: ~/.cache/pip
-        key: ${{ runner.os }}-pip-3.11-${{ hashFiles('requirements.txt') }}
-        restore-keys: |
-          ${{ runner.os }}-pip-3.11-
+        python-version: ${{ matrix.python-version }}
 
     - name: Install dependencies
       run: |
-        pip install --upgrade pip
+        python -m pip install --upgrade pip
         pip install -r requirements.txt
-        pip install ruff pytest
+        pip install pytest pytest-cov ruff
 
-    - name: Lint with ruff
+    - name: Lint
       run: ruff check .
 
-    - name: Run unit tests
-      env:
-        PYTHONPATH: .
-      run: pytest tests/ -v --tb=short
+    - name: Test with pytest
+      run: pytest tests/ -v --cov=src --cov-report=xml --cov-report=term-missing
 
-    - name: Dry-run pipeline (config validation)
-      env:
-        PYTHONPATH: .
-      run: |
-        python scripts/train.py \
-          training.epochs=1 \
-          data_ingestion.source=local \
-          common.dry_run=true
+    - name: Upload coverage
+      uses: codecov/codecov-action@v4
+

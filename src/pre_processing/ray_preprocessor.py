@@ -15,8 +15,9 @@ def _process_one(sample: Dict[str, str]) -> Dict[str, str]:
     # Placeholder transform stage. Can be expanded with PIL/OpenCV transforms.
     return {
         "id": sample["id"],
-        "iris_path": sample["iris_path"],
         "fingerprint_path": sample["fingerprint_path"],
+        "iris_left_path": sample["iris_left_path"],
+        "iris_right_path": sample["iris_right_path"],
         "split": sample.get("split", "train"),
         "status": "processed",
     }
@@ -59,8 +60,9 @@ def preprocess_pipeline(records: List[Dict], output_dir: str, use_ray: bool = Tr
 def _process_one_local(sample: Dict[str, str]) -> Dict[str, str]:
     return {
         "id": sample["id"],
-        "iris_path": sample["iris_path"],
         "fingerprint_path": sample["fingerprint_path"],
+        "iris_left_path": sample["iris_left_path"],
+        "iris_right_path": sample["iris_right_path"],
         "split": sample.get("split", "train"),
         "status": "processed",
     }

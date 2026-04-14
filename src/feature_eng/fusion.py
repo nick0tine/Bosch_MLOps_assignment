@@ -2,47 +2,45 @@
 
 import logging
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 import pyarrow.parquet as pq
-import torch
-import torch.nn.functional as F
 from PIL import Image
 from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms
 
-from src.models.biometric_model import build_model  # For num_classes ref
-
 log = logging.getLogger(__name__)
+
 
 class BiometricDataset(Dataset):
     """
-    Multimodal Dataset: Loads iris/fingerprint image paths from preprocess manifest.
-    Applies transforms, fuses into dict for model.
+    Multimodal Dataset: Loads 3 modality paths from preprocess manifest.
+    Iris gray 1ch, FP RGB.
+    Labels placeholder (subject id -1 for classification).
     """
     def __init__(
         self,
         manifest_path: str,
         split: str = "train",
-        transform_iris: transforms.Compose = None,
-        transform_fp: transforms.Compose = None,
-        img_size: int = 224,
+        img_size_iris: int = 64,
+        img_size_fp: int = 128,
     ):
         self.root_dir = Path(manifest_path).parent
         table = pq.read_table(manifest_path)
         self.df = table.to_pandas()
         self.df = self.df[self.df["split"] == split].reset_index(drop=True)
 
-        # Assume labels in manifest or dummy binary (extend as needed)
-        self.df["label"] = 0  # Placeholder; load real labels from metadata
+        # Labels: subject id as int (1-45 → 0-44)
+        self.df["label"] = self.df["id"].astype(int) - 1
 
-        self.transform_iris = transform_iris or transforms.Compose([
-            transforms.Resize((img_size, img_size)),
+        self.transform_iris = transforms.Compose([
+            transforms.Resize((img_size_iris, img_size_iris)),
+            transforms.Grayscale(num_output_channels=1),  # Ensure 1ch
             transforms.ToTensor(),
-            transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),  # ImageNet-ish
+            transforms.Normalize(mean=[0.5], std=[0.5]),
         ])
-        self.transform_fp = transform_fp or transforms.Compose([
-            transforms.Resize((img_size, img_size)),
+        self.transform_fp = transforms.Compose([
+            transforms.Resize((img_size_fp, img_size_fp)),
             transforms.ToTensor(),
             transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225]),
         ])
@@ -52,31 +50,35 @@ class BiometricDataset(Dataset):
 
     def __getitem__(self, idx):
         row = self.df.iloc[idx]
-        iris_path = self.root_dir / row["iris_path"]
+        il_path = self.root_dir / row["iris_left_path"]
+        ir_path = self.root_dir / row["iris_right_path"]
         fp_path = self.root_dir / row["fingerprint_path"]
 
-        # Load images (PIL -> tensor)
-        iris_img = Image.open(iris_path).convert("RGB")
+        il_img = Image.open(il_path).convert("L")  # Grayscale BMP
+        ir_img = Image.open(ir_path).convert("L")
         fp_img = Image.open(fp_path).convert("RGB")
 
-        iris_tensor = self.transform_iris(iris_img)
+        il_tensor = self.transform_iris(il_img)
+        ir_tensor = self.transform_iris(ir_img)
         fp_tensor = self.transform_fp(fp_img)
 
-        label = row["label"]
+        label = torch.tensor(self.df.iloc[idx]["label"], dtype=torch.long)
 
         return {
-            "iris_img": iris_tensor,
+            "iris_left_img": il_tensor,
+            "iris_right_img": ir_tensor,
             "fingerprint_img": fp_tensor,
-            "label": torch.tensor(label, dtype=torch.long),
+            "label": label,
         }
+
 
 def create_dataloaders(
     manifest_path: str,
-    batch_size: int = 32,
-    num_workers: int = 8,
+    batch_size: int = 8,
+    num_workers: int = 4,
     split_ratios: Dict[str, float] = None,
 ) -> Dict[str, DataLoader]:
-    """Factory for train/val loaders. Perf-optimized multiprocessing."""
+    """Factory for train/val loaders."""
     if split_ratios is None:
         split_ratios = {"train": 0.8, "val": 0.2}
 
@@ -89,3 +91,4 @@ def create_dataloaders(
     val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=True)
 
     return {"train": train_loader, "val": val_loader}
+
