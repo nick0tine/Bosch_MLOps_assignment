@@ -2,11 +2,12 @@
 
 import logging
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 import pyarrow.parquet as pq
+import torch
 from PIL import Image
-from torch.utils.data import DataLoader, Dataset
+from torch.utils.data import DataLoader, Dataset, random_split
 from torchvision import transforms
 
 log = logging.getLogger(__name__)
@@ -16,7 +17,7 @@ class BiometricDataset(Dataset):
     """
     Multimodal Dataset: Loads 3 modality paths from preprocess manifest.
     Iris gray 1ch, FP RGB.
-    Labels placeholder (subject id -1 for classification).
+    Labels from subject id -1 for classification (0-44).
     """
     def __init__(
         self,
@@ -35,7 +36,7 @@ class BiometricDataset(Dataset):
 
         self.transform_iris = transforms.Compose([
             transforms.Resize((img_size_iris, img_size_iris)),
-            transforms.Grayscale(num_output_channels=1),  # Ensure 1ch
+            transforms.Grayscale(num_output_channels=1),
             transforms.ToTensor(),
             transforms.Normalize(mean=[0.5], std=[0.5]),
         ])
@@ -54,7 +55,7 @@ class BiometricDataset(Dataset):
         ir_path = self.root_dir / row["iris_right_path"]
         fp_path = self.root_dir / row["fingerprint_path"]
 
-        il_img = Image.open(il_path).convert("L")  # Grayscale BMP
+        il_img = Image.open(il_path).convert("L")
         ir_img = Image.open(ir_path).convert("L")
         fp_img = Image.open(fp_path).convert("RGB")
 
@@ -76,7 +77,7 @@ def create_dataloaders(
     manifest_path: str,
     batch_size: int = 8,
     num_workers: int = 4,
-    split_ratios: Dict[str, float] = None,
+    split_ratios: Optional[Dict[str, float]] = None,
 ) -> Dict[str, DataLoader]:
     """Factory for train/val loaders."""
     if split_ratios is None:
@@ -85,10 +86,14 @@ def create_dataloaders(
     full_dataset = BiometricDataset(manifest_path)
     train_size = int(len(full_dataset) * split_ratios["train"])
     val_size = len(full_dataset) - train_size
-    train_ds, val_ds = torch.utils.data.random_split(full_dataset, [train_size, val_size])
+    train_ds, val_ds = random_split(full_dataset, [train_size, val_size])
 
-    train_loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True, num_workers=num_workers, pin_memory=True)
-    val_loader = DataLoader(val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=True)
+    train_loader = DataLoader(
+        train_ds, batch_size=batch_size, shuffle=True, num_workers=num_workers, pin_memory=True
+    )
+    val_loader = DataLoader(
+        val_ds, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=True
+    )
 
     return {"train": train_loader, "val": val_loader}
 
