@@ -2,8 +2,13 @@
 
 import pytest
 import torch
-from src.models.biometric_model import (BiometricFusionModel, FingerprintNet,
-                                        IrisNet, build_model)
+
+from src.models.biometric_model import (
+    BiometricFusionModel,
+    FingerprintNet,
+    IrisNet,
+    build_model,
+)
 
 BATCH = 2
 IMG_SIZE = 224

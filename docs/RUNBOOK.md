@@ -808,9 +808,10 @@ az ml compute create \
 
 Triggers on every push to `main` / `develop` and on every PR targeting those branches.
 
-### 14.1 Job matrix
+### 14.1 Job setup
 
-Runs in parallel for **Python 3.10** and **Python 3.11** on `ubuntu-latest`.
+Runs a single `lint-test` job on **Python 3.11** and `ubuntu-latest`.
+The previous multi-version matrix (`3.10` + `3.11`) was consolidated to reduce CI runtime.
 
 ### 14.2 Steps
 
@@ -825,7 +826,7 @@ Runs in parallel for **Python 3.10** and **Python 3.11** on `ubuntu-latest`.
 ### 14.3 Cache key
 
 ```yaml
-key: ${{ runner.os }}-pip-${{ matrix.python-version }}-${{ hashFiles('requirements.txt') }}
+key: ${{ runner.os }}-pip-3.11-${{ hashFiles('requirements.txt') }}
 ```
 
 `hashFiles('requirements.txt')` ensures the cache is invalidated whenever
@@ -850,7 +851,7 @@ The workflow file is already committed — CI activates on the next push.
 
 | Event          | Branches          | What runs                             |
 | -------------- | ----------------- | ------------------------------------- |
-| `push`         | `main`, `develop` | Full lint + test + dry-run matrix     |
+| `push`         | `main`, `develop` | Full lint + test + dry-run            |
 | `pull_request` | `main`, `develop` | Same — blocks merge if any step fails |
 
 To add a branch to CI coverage, add it to the `branches` list in `ci.yml`:
@@ -914,6 +915,13 @@ Alternatively, re-run a failed job from the GitHub Actions UI:
 | `pip install` timeout / network error        | Transient GitHub infrastructure | Re-run the job from the UI                                                                  | (`.github/workflows/cd.yml`) |
 
 Triggers on **semver tags** (`v*.*.*`) or manual `workflow_dispatch`.
+
+---
+
+## 15. CD Pipeline (`.github/workflows/cd.yml`)
+
+The CD workflow builds a Docker image, pushes it to the GitHub Container Registry (`ghcr.io`), and optionally deploys it to Azure ML.  
+It is triggered by semver tags (`v*.*.*`) or a manual `workflow_dispatch`.
 
 ### 15.1 Jobs
 
@@ -1046,6 +1054,12 @@ docker run --rm --entrypoint python ghcr.io/<org>/<repo>:v1.2.0 \
 | `validate` job fails — model assertion error                     | Code change broke model instantiation                         | Check `src/models/biometric_model.py` — run `build_model()` locally                                   |
 | `release` job fails — `Resource not accessible by integration`   | `contents: write` permission missing                          | The `release` job already declares `permissions: contents: write` — check the indentation in `cd.yml` |
 | Tag push triggers CD but `build-and-push` skips                  | Tag doesn't match `v*.*.*` pattern                            | Use semver: `v1.0.0`, not `1.0.0` or `release-1.0`                                                    |
+
+---
+
+## 16. Tests
+
+Unit tests live in `tests/` and are run automatically in CI (`pytest tests/ -v --tb=short`).
 
 ### 16.1 `tests/test_model.py`
 

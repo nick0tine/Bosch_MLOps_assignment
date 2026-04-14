@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+
 from src.data_ingestion.blob_reader import _ingest_local
 
 EXPECTED_KEYS = {"id", "iris_path", "fingerprint_path", "split"}

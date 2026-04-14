@@ -15,6 +15,7 @@ import hydra
 import torch
 from omegaconf import DictConfig, OmegaConf
 from rich.console import Console
+
 from src.data_ingestion.blob_reader import ingest_data
 from src.pre_processing.ray_preprocessor import preprocess_pipeline
 from src.training.trainer import BiometricTrainer

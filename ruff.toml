@@ -1,10 +1,9 @@
 # Ruff configuration
 # https://docs.astral.sh/ruff/configuration/
 
-# Target Python version
 target-version = "py310"
+line-length = 120
 
-# Directories/files to exclude from linting
 exclude = [
     ".git",
     ".github",
@@ -17,17 +16,12 @@ exclude = [
 ]
 
 [lint]
-# Rules to enable (E/W = pycodestyle, F = pyflakes, I = isort)
 select = ["E", "W", "F", "I"]
 
-# Rules to ignore globally:
-#   F401 - imported but unused  (common in __init__.py re-exports and Databricks-style notebooks)
-#   F821 - undefined name       (common when names are injected by frameworks like Databricks dbutils/spark)
+# F401 - imported but unused  (common in __init__.py re-exports)
+# F821 - undefined name       (injected by frameworks, e.g. Databricks dbutils/spark)
 ignore = ["F401", "F821"]
 
-# Per-file overrides — tighten or relax rules for specific paths
 [lint.per-file-ignores]
-# __init__.py files commonly re-export names without using them locally
 "**/__init__.py" = ["F401"]
-# Test files often import fixtures that appear unused to the linter
 "tests/**/*.py" = ["F401", "F811"]

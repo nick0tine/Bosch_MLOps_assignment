@@ -2,8 +2,8 @@
 
 import pyarrow.parquet as pq
 import pytest
-from src.pre_processing.ray_preprocessor import (_process_one_local,
-                                                 preprocess_pipeline)
+
+from src.pre_processing.ray_preprocessor import _process_one_local, preprocess_pipeline
 
 
 def _make_sample(stem: str, split: str = "train") -> dict:

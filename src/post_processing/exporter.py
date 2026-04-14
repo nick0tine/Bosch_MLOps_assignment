@@ -21,6 +21,7 @@ from typing import Any, Dict
 
 import torch
 from omegaconf import DictConfig
+
 from src.models.biometric_model import BiometricFusionModel
 
 log = logging.getLogger(__name__)
