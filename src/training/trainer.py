@@ -16,6 +16,7 @@ import torch
 import torch.nn as nn
 import torch.optim as optim
 from sklearn.metrics import accuracy_score
+
 from src.feature_eng.fusion import create_dataloaders
 from src.models.biometric_model import build_model
 
