@@ -3,8 +3,10 @@
 import hydra
 from hydra.core.hydra_config import HydraConfig
 from omegaconf import OmegaConf
-from src.utils.logger import setup_logging
+
 from src.utils.keyvault_client import init_keyvault, keyvault_resolver
+from src.utils.logger import setup_logging
+
 
 def setup_hydra_logging():
     """Configure logging for Hydra runs."""

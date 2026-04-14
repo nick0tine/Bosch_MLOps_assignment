@@ -1,0 +1,7 @@
+# Ray cluster — local mode
+# Uses Ray on the current machine.  Suitable for development and CI.
+mode: local
+num_cpus: 4         # null = auto-detect
+num_gpus: 0         # 0 = no GPU reservation
+object_store_memory: 2000000000  # 2 GB in-memory object store
+dashboard: false

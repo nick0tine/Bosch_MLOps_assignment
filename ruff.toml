@@ -1,0 +1,27 @@
+# Ruff configuration
+# https://docs.astral.sh/ruff/configuration/
+
+target-version = "py310"
+line-length = 120
+
+exclude = [
+    ".git",
+    ".github",
+    "__pycache__",
+    "*.egg-info",
+    ".venv",
+    "venv",
+    "build",
+    "dist",
+]
+
+[lint]
+select = ["E", "W", "F", "I"]
+
+# F401 - imported but unused  (common in __init__.py re-exports)
+# F821 - undefined name       (injected by frameworks, e.g. Databricks dbutils/spark)
+ignore = ["F401", "F821"]
+
+[lint.per-file-ignores]
+"**/__init__.py" = ["F401"]
+"tests/**/*.py" = ["F401", "F811"]

@@ -1,0 +1,15 @@
+# Ray cluster — Azure ML managed mode
+#
+# This config is used when submitting an Azure ML job that declares a
+# ray_distribution block (see infra/azure/aml_ray_job.yaml for the full
+# job spec).  Azure ML injects RAY_ADDRESS automatically; this config
+# only needs to declare the mode.
+#
+# For connecting to an AKS-based KubeRay cluster instead, use:
+#   mode: kuberay
+#   address: "ray://ray-head-svc.<namespace>.svc.cluster.local:10001"
+# or set the RAY_ADDRESS environment variable and leave address empty.
+mode: azure_ml
+address: ""          # populated by AzureML runtime via RAY_ADDRESS env var
+num_gpus: 1          # GPUs requested per worker node in the AML job spec
+dashboard: false
