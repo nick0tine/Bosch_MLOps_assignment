@@ -16,27 +16,28 @@ def _make_sample(stem: str, split: str = "train") -> dict:
     }
 
 
-def test_process_one_local_output_keys():
+def test_process_one_local_output_keys(tmp_path):
     sample = _make_sample("001")
-    result = _process_one_local(sample)
+    result = _process_one_local(sample, str(tmp_path))
     assert {"id", "fingerprint_path", "iris_left_path", "iris_right_path", "split", "status"}.issubset(result.keys())
 
 
-def test_process_one_local_values_preserved():
+def test_process_one_local_values_preserved(tmp_path):
     sample = _make_sample("001")
-    result = _process_one_local(sample)
+    result = _process_one_local(sample, str(tmp_path))
     assert result["id"] == "001"
-    assert result["fingerprint_path"] == sample["fingerprint_path"]
-    assert result["iris_left_path"] == sample["iris_left_path"]
-    assert result["iris_right_path"] == sample["iris_right_path"]
+    assert 'fingerprint/001.png' in result["fingerprint_path"].replace('\\', '/')
+    assert 'iris_left/001.png' in result["iris_left_path"].replace('\\', '/')
+    assert 'iris_right/001.png' in result["iris_right_path"].replace('\\', '/')
     assert result["split"] == "train"
     assert result["status"] == "processed"
 
 
-def test_process_one_local_default_split():
+def test_process_one_local_default_split(tmp_path):
     """Missing split key should default to 'train'."""
-    sample = {"id": "002", "fingerprint_path": "f.bmp", "iris_left_path": "il.bmp", "iris_right_path": "ir.bmp"}
-    result = _process_one_local(sample)
+    sample = _make_sample("002")
+    del sample["split"]
+    result = _process_one_local(sample, str(tmp_path))
     assert result["split"] == "train"
 
 
