@@ -16,7 +16,6 @@ from omegaconf import OmegaConf
 
 from src.feature_eng.fusion import BiometricDataset
 from src.models.biometric_model import BiometricFusionModel  # For dummy input
-from omegaconf import OmegaConf
 
 app = FastAPI(title="Biometric Fusion API", version="1.0")
 
