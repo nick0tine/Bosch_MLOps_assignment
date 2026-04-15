@@ -22,4 +22,7 @@ select = ["E", "W", "F", "I"]
 # F821 - undefined name       (injected by frameworks, e.g. Databricks dbutils/spark)
 ignore = ["F401", "F821", "I001", "W293", "E501"]
 
-[lint.per-file-ignores]\n"**/*.ipynb" = ["W291", "F811"]\n"**/__init__.py" = ["F401"]\n"tests/**/*.py" = ["F401", "F811", "E501"]
+[lint.per-file-ignores]
+"**/*.ipynb" = ["W291", "F811"]
+"**/__init__.py" = ["F401"]
+"tests/**/*.py" = ["F401", "F811", "E501"]
