@@ -90,12 +90,13 @@ def export_and_register(
 
 def _export_model(model: BiometricFusionModel, export_dir: Path, export_format: str) -> Path:
     model.eval()
-    dummy_iris = torch.randn(1, 3, _DUMMY_IMG_SIZE, _DUMMY_IMG_SIZE)
-    dummy_fp = torch.randn(1, 3, _DUMMY_IMG_SIZE, _DUMMY_IMG_SIZE)
+    dummy_il = torch.randn(1, 1, 64, 64)  # IrisCNN input: 1ch grayscale, smaller size per model
+    dummy_ir = torch.randn(1, 1, 64, 64)
+    dummy_fp = torch.randn(1, 3, 224, 224)  # Fingerprint: RGB 224x224 MobileNet
 
     if export_format == "torchscript":
         with torch.no_grad():
-            scripted = torch.jit.trace(model, (dummy_iris, dummy_fp))
+            scripted = torch.jit.trace(model, (dummy_il, dummy_ir, dummy_fp))
         path = export_dir / "model.torchscript.pt"
         torch.jit.save(scripted, path)
         log.info("TorchScript model saved: %s", path)
@@ -105,12 +106,13 @@ def _export_model(model: BiometricFusionModel, export_dir: Path, export_format: 
         path = export_dir / "model.onnx"
         torch.onnx.export(
             model,
-            (dummy_iris, dummy_fp),
+            (dummy_il, dummy_ir, dummy_fp),
             str(path),
-            input_names=["iris_img", "fingerprint_img"],
+            input_names=["iris_left_img", "iris_right_img", "fingerprint_img"],
             output_names=["logits"],
             dynamic_axes={
-                "iris_img": {0: "batch"},
+                "iris_left_img": {0: "batch"},
+                "iris_right_img": {0: "batch"},
                 "fingerprint_img": {0: "batch"},
             },
             opset_version=17,

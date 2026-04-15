@@ -1,0 +1,36 @@
+version: '3.8'
+services:
+  train:
+    build: .
+    environment:
+      - MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI}
+      - AZURE_STORAGE_CONNECTION_STRING=${AZURE_STORAGE_CONNECTION_STRING}
+    command: train training.epochs=1 common.device=cpu
+    volumes:
+      - data:/app/data
+      - outputs:/app/outputs
+
+  serve:
+    build: .
+    ports:
+      - "8000:8000"
+    command: serve
+    volumes:
+      - outputs:/app/outputs
+    depends_on:
+      - train
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.9.2
+    command: mlflow server --host 0.0.0.0 --backend-store-uri ./mlflow.db --default-artifact-root ./mlflow-artifacts --port 5000
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-artifacts:/mlflow-artifacts
+      - mlflow-db:/mlflow.db
+
+volumes:
+  data:
+  outputs:
+  mlflow-db:
+  mlflow-artifacts:

@@ -850,8 +850,8 @@ The workflow file is already committed — CI activates on the next push.
 
 | Event          | Branches          | What runs                             |
 | -------------- | ----------------- | ------------------------------------- |
-| `push`         | `main`, `develop` | Full lint + test + dry-run            |
-| `pull_request` | `main`, `develop` | Same — blocks merge if any step fails |
+| `push`         | `main`, `development` | Full lint + test + dry-run            |
+| `pull_request` | `main`, `development` | Same — blocks merge if any step fails |
 
 To add a branch to CI coverage, add it to the `branches` list in `ci.yml`:
 

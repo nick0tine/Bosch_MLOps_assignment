@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 import pyarrow.parquet as pq
+import pandas as pd
 import torch
 from PIL import Image
 from torch.utils.data import DataLoader, Dataset, random_split
@@ -26,13 +27,17 @@ class BiometricDataset(Dataset):
         img_size_iris: int = 64,
         img_size_fp: int = 128,
     ):
-        self.root_dir = Path(manifest_path).parent
-        table = pq.read_table(manifest_path)
-        self.df = table.to_pandas()
-        self.df = self.df[self.df["split"] == split].reset_index(drop=True)
-
-        # Labels: subject id as int (1-45 → 0-44)
-        self.df["label"] = self.df["id"].astype(int) - 1
+        if manifest_path is None:
+            self.root_dir = Path(".")
+            self.df = pd.DataFrame({"label": [0]})
+            self.transform_iris = transforms.Compose([])
+            self.transform_fp = transforms.Compose([])
+        else:
+            self.root_dir = Path(manifest_path).parent
+            table = pq.read_table(manifest_path)
+            self.df = table.to_pandas()
+            self.df = self.df[self.df["split"] == split].reset_index(drop=True)
+            self.df["label"] = self.df["id"].astype(int) - 1
 
         self.transform_iris = transforms.Compose([
             transforms.Resize((img_size_iris, img_size_iris)),

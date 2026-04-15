@@ -5,7 +5,7 @@ Scalable MLOps system for iris + fingerprint biometric classification using PyTo
 [![CI](https://github.com/user/repo/actions/workflows/ci.yml/badge.svg)](https://github.com/user/repo/actions)
 [![CD](https://github.com/user/repo/actions/workflows/cd.yml/badge.svg)](https://github.com/user/repo/actions)
 
-## Architecture Flow
+## 🏗️ Architecture Flow
 
 ```mermaid
 flowchart TD
@@ -27,7 +27,7 @@ flowchart TD
     J --> C
 ```
 
-## Repo Structure
+## 📁 Repo Structure
 
 ```
 bosch_mlops_assignment/
@@ -47,7 +47,7 @@ bosch_mlops_assignment/
 └── requirements.txt
 ```
 
-## Hydra Config Setup
+## ⚙️ Hydra Config Setup
 
 **Root**: `configs/defaults.yaml` composes stage groups:
 
@@ -76,7 +76,7 @@ python scripts/train.py --cfg job
 
 See `docs/RUNBOOK.md #3` for key ref.
 
-## Quick Start
+## 🚀 Quick Start (Local)
 
 ```bash
 # Env
@@ -95,7 +95,38 @@ python scripts/train.py training.epochs=10
 pytest tests/ -v  # 19/19 ✅
 ```
 
-## Features
+## 🐳 Docker & docker-compose
+
+**Build & Run:**
+```bash
+cp .env.example .env  # Optional vars
+docker-compose build
+docker-compose up train    # E2E pipeline (MLflow auto)
+docker-compose up serve    # FastAPI: http://localhost:8000/docs  
+docker-compose up          # Full stack: train+serve+mlflow UI:5000
+docker-compose down -v     # Cleanup
+```
+
+**Docker Run:**
+```bash
+docker build -t bosch-mlops .
+docker run bosch-mlops train epochs=2
+docker run bosch-mlops serve  # Port 8000
+```
+
+## 🌐 Serving w/ FastAPI
+
+**Local:**
+```bash
+pip install fastapi uvicorn
+uvicorn scripts.serve:app --reload --port 8000
+curl -X POST http://localhost:8000/predict -F "images=..."
+# Docs: http://localhost:8000/docs
+```
+
+**Docker:** `docker-compose up serve`
+
+## ☁️ Features
 
 - **Hydra**: Stage configs + overrides
 - **Ray**: Preprocessing scale
@@ -104,8 +135,9 @@ pytest tests/ -v  # 19/19 ✅
 - **CI/CD**: pytest/ruff/cov/Docker push
 - **Tests**: Shapes, pairing, manifests
 - **Cloud**: KeyVault secrets, Azure Blob/AML
+- **NEW Serving**: FastAPI TorchScript inference
 
-## Data
+## 📊 Data
 
 Flat representatives (first BMP/subject):
 ```
@@ -115,7 +147,7 @@ data/raw/
 └── iris_right/001.bmp  # 45 subjects
 ```
 
-## Training
+## 🎯 Training
 
 Keras notebook replica:
 - FP: MobileNetV2 128×128 RGB
@@ -124,18 +156,18 @@ Keras notebook replica:
 
 MLflow checkpoints logged.
 
-## Performance
+## 📈 Performance
 
 - Ray: 4× local preprocess
 - DataLoader: 150-300 img/s
 - Train: 50-100 s/batch=32
 
-## Docs
+## 📚 Docs
 
 - `docs/RUNBOOK.md`: TOC, configs, troubleshooting
 - `src/*/README.md`: Stage details
 - `tests/README.md`: CI/tests
 
-## License
+## 📄 License
 
 MIT

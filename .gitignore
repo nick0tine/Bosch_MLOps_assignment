@@ -35,6 +35,9 @@ mlruns/
 # Logs
 *.log
 logs/
+mlflow.db
+mlflow-tracking/
+mlruns/
 
 # Env vars
 .env

@@ -61,6 +61,8 @@ class BiometricTrainer:
         torch.backends.cudnn.deterministic = True
         torch.backends.cudnn.benchmark = False
 
+        experiment_name = getattr(self.cfg.mlflow, "experiment_name", "Default")
+        mlflow.set_experiment(experiment_name)
         with mlflow.start_run():
             mlflow.log_params(vars(self.cfg.training) if hasattr(self.cfg, 'training') else {})
 

@@ -86,7 +86,7 @@ def ingest_data(cfg: DictConfig) -> List[Dict[str, str]]:
         raise ValueError(f"Unsupported source: {source}")
 
     records = _merge_with_metadata(records)
-    log.info(f"📥 Ingested {len(records)} paired samples")
+    log.info(f"Ingested {len(records)} paired samples")
     return records
 
 
