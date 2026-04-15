@@ -35,33 +35,35 @@ def main(cfg: DictConfig) -> None:
     if torch.cuda.is_available():
         torch.cuda.manual_seed_all(seed)
 
-    console.print("🚀 Starting pipeline with config:", style="bold blue")
+    console.print("Starting pipeline with config:", style="bold blue")
     console.print(OmegaConf.to_yaml(cfg), width=100)
 
     # Dry-run: validate config and exit without executing the pipeline
     if getattr(cfg.common, "dry_run", False):
-        console.print("✅ Dry-run complete — config validated, pipeline not executed.", style="bold yellow")
+        console.print("Dry-run complete — config validated, pipeline not executed.", style="bold yellow")
         return
 
     # Initialise Ray cluster (local, remote, azure_ml, or kuberay)
     init_ray(cfg.ray_cluster)
 
     # Stage 1: Data Ingestion
-    log.info("📥 Stage 1: Data Ingestion")
+    log.info("Stage 1: Data Ingestion")
     ingested = ingest_data(cfg.data_ingestion)
 
     # Stage 2: Preprocessing (parallel Ray/local)
-    log.info("🔄 Stage 2: Parallel Preprocessing")
+    log.info("Stage 2: Parallel Preprocessing")
     output_dir = getattr(cfg.pre_processing, "output_dir", "data/processed")
+    img_size = getattr(cfg.pre_processing, "image_size", [224, 224])
     processed_meta = preprocess_pipeline(
         records=ingested,
         output_dir=output_dir,
         use_ray=True,
+        img_size=tuple(img_size),
     )
 
     # Stage 3: Feature Engineering (multimodal fusion Dataset)
     fe_start = time.time()
-    log.info("⚙️ Stage 3: Feature Engineering")
+    log.info("Stage 3: Feature Engineering")
     from src.feature_eng.fusion import create_dataloaders
     manifest_path = Path(output_dir) / "processed_manifest.parquet"
     dataloaders = create_dataloaders(str(manifest_path))
@@ -74,12 +76,12 @@ def main(cfg: DictConfig) -> None:
     }
 
     # Stage 4: Training
-    log.info("🏋️ Stage 4: Model Training")
+    log.info("Stage 4: Model Training")
     trainer = BiometricTrainer(cfg)
     train_result = trainer.run()
 
     # Stage 5: Post-processing — export + registry
-    log.info("📤 Stage 5: Post-processing / Registry")
+    log.info("Stage 5: Post-processing / Registry")
     from src.post_processing.exporter import export_and_register
     post_summary = export_and_register(
         model=trainer._last_model,
@@ -88,7 +90,7 @@ def main(cfg: DictConfig) -> None:
         model_name=getattr(cfg.training, "model_name", "BiometricFusionModel"),
     )
 
-    console.print("✅ Pipeline complete!", style="bold green")
+    console.print("Pipeline complete!", style="bold green")
     console.print(
         {
             "ingested_samples": len(ingested),

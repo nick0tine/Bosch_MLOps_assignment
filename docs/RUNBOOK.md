@@ -21,8 +21,7 @@
 11. [MLflow Tracking & Staging](#11-mlflow-tracking--staging)
 12. [Azure Key Vault Integration](#12-azure-key-vault-integration)
 13. [Infrastructure (infra/azure/)](#13-infrastructure-infraazure)
-14. [CI Pipeline (.github/workflows/ci.yml)](#14-ci-pipeline-githubworkflowsciyml)
-15. [CD Pipeline (.github/workflows/cd.yml)](#15-cd-pipeline-githubworkflowscdyml)
+14. [CI/CD Pipelines (.github/workflows/)](#14-cicd-pipelines-githubworkflows)
 16. [Tests](#16-tests)
 17. [Secrets & Environment Variables Reference](#17-secrets--environment-variables-reference)
 18. [Common Runbook Scenarios](#18-common-runbook-scenarios)
@@ -851,8 +850,8 @@ The workflow file is already committed — CI activates on the next push.
 
 | Event          | Branches          | What runs                             |
 | -------------- | ----------------- | ------------------------------------- |
-| `push`         | `main`, `develop` | Full lint + test + dry-run            |
-| `pull_request` | `main`, `develop` | Same — blocks merge if any step fails |
+| `push`         | `main`, `development` | Full lint + test + dry-run            |
+| `pull_request` | `main`, `development` | Same — blocks merge if any step fails |
 
 To add a branch to CI coverage, add it to the `branches` list in `ci.yml`:
 

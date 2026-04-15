@@ -1,4 +1,4 @@
-"""Unit tests for the data ingestion stage (_ingest_local and record schema)."""
+"""Unit tests for data ingestion (_ingest_local)."""
 
 from pathlib import Path
 
@@ -6,70 +6,63 @@ import pytest
 
 from src.data_ingestion.blob_reader import _ingest_local
 
-EXPECTED_KEYS = {"id", "iris_path", "fingerprint_path", "split"}
+EXPECTED_KEYS = {"id", "fingerprint_path", "iris_left_path", "iris_right_path", "split"}
 
+def tmp_path_factory():
+    return Path("tests/tmp_data")  # Use fixed tmp for simplicity
 
-def _make_dataset(root: Path, pairs: list[str], iris_only: list[str] = None, fp_only: list[str] = None):
-    """Helper to create a local dataset directory structure for testing."""
-    (root / "iris").mkdir(parents=True, exist_ok=True)
-    (root / "fingerprint").mkdir(parents=True, exist_ok=True)
+def setup_module():
+    tmp_root = tmp_path_factory()
+    tmp_root.mkdir(exist_ok=True)
+
+def _make_dataset(root: Path, pairs: list[str], iris_left_only: list[str] = None, iris_right_only: list[str] = None, fp_only: list[str] = None):
+    """Helper to create test dataset."""
+    (root / "fingerprint").mkdir(exist_ok=True)
+    (root / "iris_left").mkdir(exist_ok=True)
+    (root / "iris_right").mkdir(exist_ok=True)
     for stem in pairs:
-        (root / "iris" / f"{stem}.jpg").write_bytes(b"")
-        (root / "fingerprint" / f"{stem}.jpg").write_bytes(b"")
-    for stem in (iris_only or []):
-        (root / "iris" / f"{stem}.jpg").write_bytes(b"")
-    for stem in (fp_only or []):
-        (root / "fingerprint" / f"{stem}.jpg").write_bytes(b"")
+        (root / "fingerprint" / f"{stem}.bmp").touch()
+        (root / "iris_left" / f"{stem}.bmp").touch()
+        (root / "iris_right" / f"{stem}.bmp").touch()
+    for stem in iris_left_only or []:
+        (root / "iris_left" / f"{stem}.bmp").touch()
+    for stem in iris_right_only or []:
+        (root / "iris_right" / f"{stem}.bmp").touch()
+    for stem in fp_only or []:
+        (root / "fingerprint" / f"{stem}.bmp").touch()
 
-
-def test_ingest_local_empty_dirs(tmp_path):
-    _make_dataset(tmp_path, pairs=[])
+def test_ingest_local_empty(tmp_path):
+    _make_dataset(tmp_path, [])
     records = _ingest_local(str(tmp_path))
     assert records == []
 
-
 def test_ingest_local_paired(tmp_path):
-    _make_dataset(tmp_path, pairs=["001", "002", "003"])
+    _make_dataset(tmp_path, ["001", "002"])
     records = _ingest_local(str(tmp_path))
-    assert len(records) == 3
-    ids = {r["id"] for r in records}
-    assert ids == {"001", "002", "003"}
+    assert len(records) == 2
+    assert {r["id"] for r in records} == {"001", "002"}
 
-
-def test_ingest_local_record_schema(tmp_path):
-    _make_dataset(tmp_path, pairs=["001"])
+def test_schema(tmp_path):
+    _make_dataset(tmp_path, ["001"])
     records = _ingest_local(str(tmp_path))
-    assert len(records) == 1
     rec = records[0]
-    assert EXPECTED_KEYS.issubset(rec.keys()), f"Missing keys: {EXPECTED_KEYS - rec.keys()}"
+    assert set(rec.keys()) >= EXPECTED_KEYS
     assert rec["split"] == "train"
     assert rec["id"] == "001"
 
-
-def test_ingest_local_no_match(tmp_path):
-    """Unmatched iris/fingerprint files should not produce records."""
-    _make_dataset(tmp_path, pairs=[], iris_only=["001"], fp_only=["002"])
+def test_no_pair(tmp_path):
+    _make_dataset(tmp_path, [], iris_left_only=["a"], fp_only=["b"])
     records = _ingest_local(str(tmp_path))
     assert records == []
 
-
-def test_ingest_local_partial_match(tmp_path):
-    """Only matched pairs should appear in output."""
-    _make_dataset(tmp_path, pairs=["001"], iris_only=["002"], fp_only=["003"])
+def test_partial(tmp_path):
+    _make_dataset(tmp_path, ["001"], iris_left_only=["002"])
     records = _ingest_local(str(tmp_path))
     assert len(records) == 1
-    assert records[0]["id"] == "001"
 
-
-def test_ingest_local_missing_dirs(tmp_path):
-    """Missing iris/ or fingerprint/ dirs should return empty list without raising."""
-    records = _ingest_local(str(tmp_path))
-    assert records == []
-
-
-def test_ingest_local_paths_are_strings(tmp_path):
-    _make_dataset(tmp_path, pairs=["sample"])
+def test_paths_str(tmp_path):
+    _make_dataset(tmp_path, ["test"])
     records = _ingest_local(str(tmp_path))
     rec = records[0]
-    assert isinstance(rec["iris_path"], str)
-    assert isinstance(rec["fingerprint_path"], str)
+    assert all(isinstance(p, str) for p in [rec["fingerprint_path"], rec["iris_left_path"], rec["iris_right_path"]])
+

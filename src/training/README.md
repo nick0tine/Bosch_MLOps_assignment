@@ -26,8 +26,20 @@ Run reproducible model training using PyTorch modules with Hydra-driven paramete
 - Stage is intentionally isolated from ingestion/preprocess internals.
 - Supports future DDP, AMP, gradient accumulation, and scheduler integration.
 
-## Extension Tasks
-1. Implement full train/val loop with dataloaders.
-2. Add checkpoint saver + resume.
-3. Add metric logging to MLflow/W&B.
-4. Add early stopping and lr scheduler.
+## Usage
+
+```
+python scripts/train.py training.epochs=50
+```
+
+**CI**: Tests validate trainer via `test_model.py`.
+
+**Registry**: `model_registry=mlflow|azure_ml`.
+
+## Implemented
+- 3-modality forward (iris_left/right, fp)
+- MLflow logging
+- Checkpoint best_val_acc
+- Reproducibility (seeds)
+
+✅ Ready for E2E runs.

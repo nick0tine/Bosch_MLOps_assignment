@@ -9,32 +9,35 @@ from src.pre_processing.ray_preprocessor import _process_one_local, preprocess_p
 def _make_sample(stem: str, split: str = "train") -> dict:
     return {
         "id": stem,
-        "iris_path": f"data/raw/iris/{stem}.jpg",
-        "fingerprint_path": f"data/raw/fingerprint/{stem}.jpg",
+        "fingerprint_path": f"data/raw/fingerprint/{stem}.bmp",
+        "iris_left_path": f"data/raw/iris_left/{stem}.bmp",
+        "iris_right_path": f"data/raw/iris_right/{stem}.bmp",
         "split": split,
     }
 
 
-def test_process_one_local_output_keys():
+def test_process_one_local_output_keys(tmp_path):
     sample = _make_sample("001")
-    result = _process_one_local(sample)
-    assert {"id", "iris_path", "fingerprint_path", "split", "status"}.issubset(result.keys())
+    result = _process_one_local(sample, str(tmp_path))
+    assert {"id", "fingerprint_path", "iris_left_path", "iris_right_path", "split", "status"}.issubset(result.keys())
 
 
-def test_process_one_local_values_preserved():
+def test_process_one_local_values_preserved(tmp_path):
     sample = _make_sample("001")
-    result = _process_one_local(sample)
+    result = _process_one_local(sample, str(tmp_path))
     assert result["id"] == "001"
-    assert result["iris_path"] == sample["iris_path"]
-    assert result["fingerprint_path"] == sample["fingerprint_path"]
+    assert 'fingerprint/001.png' in result["fingerprint_path"].replace('\\', '/')
+    assert 'iris_left/001.png' in result["iris_left_path"].replace('\\', '/')
+    assert 'iris_right/001.png' in result["iris_right_path"].replace('\\', '/')
     assert result["split"] == "train"
     assert result["status"] == "processed"
 
 
-def test_process_one_local_default_split():
+def test_process_one_local_default_split(tmp_path):
     """Missing split key should default to 'train'."""
-    sample = {"id": "002", "iris_path": "i.jpg", "fingerprint_path": "f.jpg"}
-    result = _process_one_local(sample)
+    sample = _make_sample("002")
+    del sample["split"]
+    result = _process_one_local(sample, str(tmp_path))
     assert result["split"] == "train"
 
 
