@@ -118,7 +118,7 @@ class BiometricTrainer:
 
                 if val_acc > best_val_acc:
                     best_val_acc = val_acc
-                    torch.save(model.state_dict(), checkpoint_dir / f"best_model.pth")
+                    torch.save(model.state_dict(), checkpoint_dir / "best_model.pth")
                     mlflow.pytorch.log_model(model, "model")
 
             return TrainResult("success", epochs, {"best_val_acc": best_val_acc})

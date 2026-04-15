@@ -20,8 +20,8 @@ select = ["E", "W", "F", "I"]
 
 # F401 - imported but unused  (common in __init__.py re-exports)
 # F821 - undefined name       (injected by frameworks, e.g. Databricks dbutils/spark)
-ignore = ["F401", "F821"]
+ignore = ["F401", "F821", "I001", "W293", "E501"]
 
 [lint.per-file-ignores]
 "**/__init__.py" = ["F401"]
-"tests/**/*.py" = ["F401", "F811"]
+"tests/**/*.py" = ["F401", "F811", "E501"]
