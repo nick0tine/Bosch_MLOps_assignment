@@ -17,6 +17,20 @@ jobs:
       with:
         fetch-depth: 0
 
+    - name: Free disk space
+      # ubuntu-latest ships with ~50 GB of pre-installed tools (Android SDK,
+      # .NET, Haskell, CodeQL, large cached Docker images) that are never used
+      # here. Removing them recovers ~30 GB before the Docker build starts.
+      uses: jlumbroso/free-disk-space@v1.3.1
+      with:
+        tool-cache: false       # keep actions tool cache (speeds up other steps)
+        android: true
+        dotnet: true
+        haskell: true
+        large-packages: true    # removes unused apt packages (~4 GB)
+        docker-images: true     # removes pre-pulled Docker images (~3 GB)
+        swap-storage: true      # removes swap file to reclaim space
+
     - name: Docker meta
       id: meta
       uses: docker/metadata-action@v5
