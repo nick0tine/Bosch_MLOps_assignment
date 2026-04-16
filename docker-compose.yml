@@ -1,4 +1,4 @@
-version: '3.8'
+version: "3.8"
 services:
   mlflow:
     image: ghcr.io/mlflow/mlflow:v2.9.2
@@ -11,7 +11,13 @@ services:
       - mlflow-data:/mlflow
       - mlflow-artifacts:/mlflow-artifacts
     healthcheck:
-      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/')"]
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:5000/')",
+        ]
       interval: 10s
       timeout: 5s
       retries: 5
