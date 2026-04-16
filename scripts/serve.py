@@ -92,7 +92,7 @@ def _load_model_with_retry(model_path: Path, retries: int = MODEL_LOAD_RETRIES) 
             model.eval()
             log.info("Model loaded from %s (attempt %d)", model_path, attempt)
             return model
-        except (FileNotFoundError, OSError) as exc:
+        except (FileNotFoundError, OSError):
             raise  # Not retriable — surface immediately
         except Exception as exc:  # noqa: BLE001
             last_exc = exc

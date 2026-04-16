@@ -166,12 +166,10 @@ def preprocess_pipeline(
         img_size = tuple(getattr(cfg, "image_size", list(img_size)))
         use_ray_data: bool = bool(getattr(cfg, "use_ray_data", False))
         map_batch_size: int = int(getattr(cfg, "map_batch_size", 256))
-        output_storage: str = str(getattr(cfg, "output_storage", "local"))
         output_dir = str(getattr(cfg, "output_dir", output_dir))
     else:
         use_ray_data = False
         map_batch_size = 256
-        output_storage = "local"
 
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

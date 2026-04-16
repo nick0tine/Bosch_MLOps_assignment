@@ -70,8 +70,23 @@ class BiometricDataset(Dataset):
                     log.warning(
                         "Dropped %d error-status rows from manifest.", before - len(self.df)
                     )
+            
             if "id" in self.df.columns:
-                self.df["label"] = self.df["id"].astype(int) - 1
+                # Keep only strictly positive numeric IDs (labels use int(id)-1)
+                before_ids = len(self.df)
+                id_numeric = pd.to_numeric(self.df["id"], errors="coerce")
+                valid_ids = id_numeric.notna() & (id_numeric > 0)
+                self.df = self.df[valid_ids].reset_index(drop=True)
+                dropped_ids = before_ids - len(self.df)
+                if dropped_ids > 0:
+                    log.warning(
+                        "Dropped %d rows with invalid/non-positive ID values.", dropped_ids
+                    )
+
+                if len(self.df) > 0:
+                    self.df["label"] = pd.to_numeric(self.df["id"], errors="coerce").astype(int) - 1
+                else:
+                    log.error("No valid positive numeric IDs found in manifest - cannot create dataset.")
 
         self.transform_iris = transforms.Compose([
             transforms.Resize((img_size_iris, img_size_iris)),
@@ -168,6 +183,10 @@ class StreamingBiometricDataset(IterableDataset):
                 df = df[df["status"] != "error"]
             for _, row in df.iterrows():
                 try:
+                    row_id = pd.to_numeric(row.get("id"), errors="coerce")
+                    if pd.isna(row_id) or int(row_id) <= 0:
+                        log.warning("Skipping sample with invalid/non-positive id=%s during streaming", row.get("id"))
+                        continue
                     il_img = Image.open(self.root_dir / row["iris_left_path"]).convert("L")
                     ir_img = Image.open(self.root_dir / row["iris_right_path"]).convert("L")
                     fp_img = Image.open(self.root_dir / row["fingerprint_path"]).convert("RGB")
@@ -175,7 +194,7 @@ class StreamingBiometricDataset(IterableDataset):
                         "iris_left_img": self.transform_iris(il_img),
                         "iris_right_img": self.transform_iris(ir_img),
                         "fingerprint_img": self.transform_fp(fp_img),
-                        "label": torch.tensor(int(row["id"]) - 1, dtype=torch.long),
+                        "label": torch.tensor(int(row_id) - 1, dtype=torch.long),
                     }
                 except Exception as exc:  # noqa: BLE001
                     log.warning("Skipping sample id=%s during streaming: %s", row.get("id"), exc)

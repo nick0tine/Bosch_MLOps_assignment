@@ -340,5 +340,5 @@ def _merge_with_metadata(
         pq.write_table(pa.Table.from_pylist(records), manifest_path)
 
     _simple_retry(_write, retry_attempts, retry_wait)
-    log.info("Ingestion manifest written → %s", manifest_path)
+    log.info("Ingestion manifest written -> %s", manifest_path)
     return records
