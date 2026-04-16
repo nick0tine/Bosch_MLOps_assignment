@@ -1,25 +1,59 @@
-# Post-processing Stage
+# Stage 5 — Post-processing
 
 ## Purpose
-Finalize model artifacts after training and route them to selected storage/registry backend.
 
-## Config Source
-`configs/post_processing/default.yaml`:
-- `export_format` (e.g., torchscript)
-- `storage` (`local`, `azure_blob`)
+Export the trained model to a portable format (TorchScript or ONNX) and push
+it to the configured model registry.
 
-## Expected Responsibilities
-- Serialize model (TorchScript/ONNX as applicable)
-- Capture inference signature/schema
-- Push artifacts to local path or cloud target
-- Register model metadata in MLflow/Azure ML (planned)
+## Module
 
-## Design Notes
-- Isolated stage avoids mixing model export logic inside trainer.
-- Enables environment-dependent export targets via config overrides.
+`exporter.py` — public entry-point: `export_and_register(model, cfg, run_id, model_name)`
 
-## Extension Tasks
-1. Implement exporter module.
-2. Add checksum/version tagging.
-3. Add cloud upload adapters.
-4. Add rollback-safe artifact promotion.
+## Export Formats
+
+| `post_processing.export_format` | Output file                            | Notes                                             |
+| ------------------------------- | -------------------------------------- | ------------------------------------------------- |
+| `torchscript` (default)         | `outputs/exports/model.torchscript.pt` | `torch.jit.trace`; loadable without Python source |
+| `onnx`                          | `outputs/exports/model.onnx`           | opset 17; dynamic batch axis on all three inputs  |
+
+## Registry Backends
+
+| `training.model_registry` | Behaviour                                                                                                                                                   |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `local` (default)         | Artifact saved to `outputs/exports/` — no network calls                                                                                                     |
+| `mlflow`                  | `mlflow.register_model()` from `run_id`, transitions version to **Staging**                                                                                 |
+| `azure_ml`                | Registers via Azure ML SDK v2 `MLClient.models.create_or_update()`; requires `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP`, `AZURE_ML_WORKSPACE` env vars |
+
+## Retry Behaviour
+
+All registry calls (`_register_mlflow`, `_register_azure_ml`) are wrapped with
+exponential-backoff retry. Attempt count is read from `cfg.retry.attempts` (default 3).
+If `azure-ai-ml` is not installed, the Azure ML path silently falls back to `local`.
+
+## Config Reference
+
+| Key                             | Default       | Description                 |
+| ------------------------------- | ------------- | --------------------------- |
+| `post_processing.export_format` | `torchscript` | Export serialisation format |
+| `post_processing.storage`       | `local`       | Artifact storage target     |
+| `training.model_registry`       | `local`       | Registry backend            |
+
+## Usage
+
+```python
+from src.post_processing.exporter import export_and_register
+summary = export_and_register(
+    model=trainer._last_model,
+    cfg=cfg,
+    run_id=train_result.run_id,
+    model_name="BiometricFusionModel",
+)
+```
+
+```bash
+# ONNX export + MLflow registry push
+python scripts/train.py post_processing.export_format=onnx training.model_registry=mlflow
+
+# Azure ML registry
+python scripts/train.py training.model_registry=azure_ml
+```

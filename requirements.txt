@@ -17,3 +17,5 @@ accelerate>=0.24.0           # PyTorch helpers
 scikit-learn>=1.3.0
 fastapi>=0.104.0
 uvicorn[standard]>=0.24.0
+tenacity>=8.2.0              # Retry logic for network / Azure operations
+pandas>=2.0.0                # DataFrame utilities in fusion / ingestion

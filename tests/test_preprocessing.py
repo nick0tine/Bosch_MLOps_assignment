@@ -2,8 +2,8 @@
 
 import pyarrow.parquet as pq
 import pytest
-
-from src.pre_processing.ray_preprocessor import _process_one_local, preprocess_pipeline
+from src.pre_processing.ray_preprocessor import (_process_one_local,
+                                                 preprocess_pipeline)
 
 
 def _make_sample(stem: str, split: str = "train") -> dict:
@@ -45,7 +45,7 @@ def test_preprocess_pipeline_local_empty(tmp_path):
     """Pipeline on empty records should write manifest with 0 rows."""
     meta = preprocess_pipeline(records=[], output_dir=str(tmp_path), use_ray=False)
     assert meta["num_samples"] == 0
-    assert meta["backend"] == "local"
+    assert meta["backend"] == "none"  # empty input has no backend
     manifest = tmp_path / "processed_manifest.parquet"
     assert manifest.exists()
     table = pq.read_table(manifest)

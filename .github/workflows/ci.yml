@@ -33,6 +33,9 @@ jobs:
     - name: Test with pytest
       run: pytest tests/ -v --cov=src --cov-report=xml --cov-report=term-missing
 
+    - name: Dry-run config validation
+      run: python scripts/train.py common.dry_run=true
+
     - name: Upload coverage
       uses: codecov/codecov-action@v4
 

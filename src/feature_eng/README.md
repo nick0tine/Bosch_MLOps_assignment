@@ -1,32 +1,63 @@
-# Feature Engineering Stage
+# Stage 3 — Feature Engineering
 
 ## Purpose
-Fuse modality-specific representations (iris/fingerprint) into a joint feature space consumable by training/inference heads.
 
-## Current State
-Fully implemented in `fusion.py`: torch.utils.data.Dataset + DataLoader factory for multimodal (iris/fingerprint) fusion.
+Load the processed Parquet manifest and build `train` / `val` PyTorch DataLoaders
+ready for the training stage.
 
-Orchestrated by `scripts/train.py` Stage 3, consumed by trainer.
+## Module
 
-## Inputs
-- Preprocess manifest parquet (`data/processed/processed_manifest.parquet`: iris_path, fingerprint_path, split)
-- Hydra cfg (batch_size, num_workers from common/training)
+`fusion.py`
 
-## Outputs
-- `{"train": DataLoader, "val": DataLoader}` w/ pin_memory, shuffle, multiprocessing.
+## Dataset Implementations
 
-## Key Features
-- Loads PIL images → transforms (Resize/Normalize ImageNet stats)
-- 80/20 train/val split
-- Perf-optimized: num_workers=8, pin_memory=True (throughput 150+ img/s)
+### `BiometricDataset` (default)
 
-## Design Notes
-- Model fusion (ResNet embs concat) separate from data abstr (Dataset).
-- PyArrow parquet for fast metadata access/reproducibility.
-- Extensible transforms per modality/config.
+Loads the **full manifest** into a pandas DataFrame at construction time.
+Supports random access — compatible with `shuffle=True` DataLoaders.
+Best for datasets that fit in RAM.
 
-## Usage
+### `StreamingBiometricDataset`
+
+Iterates over Parquet **row-groups** without loading the full manifest into memory.
+No RAM ceiling — suitable for petabyte-scale manifests.
+Requires `shuffle=False` (pre-shuffle the Parquet file externally if needed).
+Activated via `feature_eng.streaming: true`.
+
+## Transforms
+
+| Modality          | Pipeline                                                                        |
+| ----------------- | ------------------------------------------------------------------------------- |
+| Iris left / right | `Resize(img_size_iris)` → `Grayscale(1ch)` → `ToTensor` → `Normalize(0.5, 0.5)` |
+| Fingerprint       | `Resize(img_size_fp)` → `ToTensor` → `Normalize(ImageNet stats)`                |
+
+## DataLoader Factory
+
 ```python
 from src.feature_eng.fusion import create_dataloaders
-loaders = create_dataloaders("path/to/manifest.parquet")
+loaders = create_dataloaders(
+    manifest_path="data/processed/processed_manifest.parquet",
+    batch_size=32,
+    num_workers=4,
+    streaming=False,   # True = StreamingBiometricDataset
+)
+# → {"train": DataLoader, "val": DataLoader}
 ```
+
+## Config Reference
+
+| Key                     | Default | Description                         |
+| ----------------------- | ------- | ----------------------------------- |
+| `feature_eng.streaming` | `false` | Switch to streaming IterableDataset |
+| `training.batch_size`   | `32`    | Passed to DataLoader                |
+| `common.num_workers`    | `4`     | DataLoader worker processes         |
+
+## Error Handling
+
+- Rows with `status=error` in the manifest are silently dropped with a warning.
+- If the requested `split` has no rows, falls back to using all rows with a warning.
+- Per-sample `Image.open` failures in streaming mode are logged and skipped.
+
+## Label Convention
+
+`label = int(id) - 1` (0-indexed class for 45 subjects: labels 0–44).
