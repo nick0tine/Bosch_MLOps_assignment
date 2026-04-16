@@ -35,4 +35,6 @@ ENV PYTHONPATH=/app
 # Default: run with local source and standard config.
 # Override via docker run args, e.g.:
 #   docker run <image> training.epochs=10 data_ingestion.source=local
-ENTRYPOINT ["python", "scripts/train.py"]
+COPY entrypoint.sh .
+RUN chmod +x entrypoint.sh
+ENTRYPOINT ["./entrypoint.sh"]
