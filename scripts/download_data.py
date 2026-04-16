@@ -9,12 +9,12 @@ Environment variables:
     DATA_RAW_DIR         Override the local destination directory (default: data/raw)
 """
 
+import glob
 import os
+import shutil
 import subprocess
 import sys
 import zipfile
-import shutil
-import glob
 from pathlib import Path
 from typing import List
 
@@ -25,6 +25,12 @@ DATA_DIR = Path(os.getenv("DATA_RAW_DIR", "data/raw"))
 
 def main():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+    # Define modality directories upfront — used in both the organisation step
+    # and the validation step at the end, even on a rerun where organisation is skipped.
+    fp_dir = DATA_DIR / "fingerprint"
+    il_dir = DATA_DIR / "iris_left"
+    ir_dir = DATA_DIR / "iris_right"
 
     print(f"📥 Downloading dataset: {DATASET_SLUG}")
     try:
@@ -51,9 +57,6 @@ def main():
         # Organize to flat modality dirs
         nested_dir = DATA_DIR / "IRIS and FINGERPRINT DATASET"
         if nested_dir.exists():
-            fp_dir = DATA_DIR / "fingerprint"
-            il_dir = DATA_DIR / "iris_left"
-            ir_dir = DATA_DIR / "iris_right"
             fp_dir.mkdir(exist_ok=True)
             il_dir.mkdir(exist_ok=True)
             ir_dir.mkdir(exist_ok=True)
@@ -100,14 +103,17 @@ def main():
             print("⚠️ No nested dataset dir found, skipping organization.")
 
         # Validation
-        fp_count = len(list(fp_dir.glob("*.bmp")))
-        il_count = len(list(il_dir.glob("*.bmp")))
-        ir_count = len(list(ir_dir.glob("*.bmp")))
-        print(f"📊 Validation: FP={fp_count}, Left={il_count}, Right={ir_count}")
-        if fp_count > 0 and il_count == fp_count and ir_count == fp_count:
-            print("✅ Structure validation passed!")
+        if not fp_dir.exists():
+            print("⚠️ Modality directories not found — organisation may have been skipped.")
         else:
-            print("⚠️ Structure validation warning: Counts mismatch.")
+            fp_count = len(list(fp_dir.glob("*.bmp")))
+            il_count = len(list(il_dir.glob("*.bmp")))
+            ir_count = len(list(ir_dir.glob("*.bmp")))
+            print(f"📊 Validation: FP={fp_count}, Left={il_count}, Right={ir_count}")
+            if fp_count > 0 and il_count == fp_count and ir_count == fp_count:
+                print("✅ Structure validation passed!")
+            else:
+                print("⚠️ Structure validation warning: Counts mismatch.")
 
     except subprocess.CalledProcessError:
         print("❌ Kaggle download failed.")

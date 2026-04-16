@@ -1,7 +1,13 @@
 epochs: 50
 lr: 0.001
 batch_size: 32
-optimizer: adamw
-num_classes: 2
-model_name: BiometricFusionModel   # MLflow / Azure ML registry name
-model_registry: local              # local | mlflow | azure_ml
+optimizer: adamw           # adam | adamw | sgd
+num_classes: 45            # number of subject classes
+model_name: BiometricFusionModel
+model_registry: local      # local | mlflow | azure_ml
+use_amp: false             # Automatic Mixed Precision (CUDA only)
+gradient_clip_val: 1.0     # null = disabled
+lr_scheduler: null         # null | cosine | onecycle
+use_ray_train: false       # Ray TorchTrainer DDP
+num_ray_workers: 2         # DDP workers (use_ray_train=true only)
+resume_from_checkpoint: null  # path to .pth to resume from

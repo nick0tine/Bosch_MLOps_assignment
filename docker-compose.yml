@@ -1,36 +1,41 @@
-version: '3.8'
+version: "3.8"
 services:
   train:
     build: .
     environment:
-      - MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI}
+      # Point to the compose-internal mlflow service; falls back to host env var
+      # when running outside compose (e.g. local dev without mlflow container).
+      - MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI:-http://mlflow:5000}
       - AZURE_STORAGE_CONNECTION_STRING=${AZURE_STORAGE_CONNECTION_STRING}
     command: train training.epochs=1 common.device=cpu
     volumes:
       - data:/app/data
       - outputs:/app/outputs
+    depends_on:
+      - mlflow
 
   serve:
     build: .
     ports:
       - "8000:8000"
     command: serve
+    environment:
+      - BIOMETRIC_MODEL_PATH=${BIOMETRIC_MODEL_PATH:-/app/outputs/exports/model.torchscript.pt}
     volumes:
       - outputs:/app/outputs
     depends_on:
-      - train
+      train:
+        condition: service_completed_successfully
 
   mlflow:
     image: ghcr.io/mlflow/mlflow:v2.9.2
-    command: mlflow server --host 0.0.0.0 --backend-store-uri ./mlflow.db --default-artifact-root ./mlflow-artifacts --port 5000
+    command: mlflow server --host 0.0.0.0 --backend-store-uri /mlflow/mlflow.db --default-artifact-root /mlflow/artifacts --port 5000
     ports:
       - "5000:5000"
     volumes:
-      - mlflow-artifacts:/mlflow-artifacts
-      - mlflow-db:/mlflow.db
+      - mlflow-data:/mlflow
 
 volumes:
   data:
   outputs:
-  mlflow-db:
-  mlflow-artifacts:
+  mlflow-data:

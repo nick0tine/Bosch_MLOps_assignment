@@ -1,5 +1,8 @@
 output_dir: data/processed
 image_size: [224, 224]
+use_ray_data: false    # false = per-task ray.remote; true = ray.data map_batches
+map_batch_size: 256    # batch size for use_ray_data=true mode
+output_storage: local  # local | azure_blob
 normalize:
   iris: [0.485, 0.456, 0.406]
   fingerprint: [0.485, 0.456, 0.406]

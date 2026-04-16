@@ -10,31 +10,38 @@ defaults:
 
 common:
   seed: 42
-  device: cpu
-  dry_run: false  # Set to true for config validation without pipeline execution
-  num_workers: 8
+  device: cpu            # cpu | cuda | cuda:0 etc.
+  dry_run: false         # Set true for config validation without pipeline execution
+  num_workers: 4         # DataLoader / thread workers (keep low on local)
+
+# ── Retry policy (applies to network/Azure operations across all stages) ─────
+retry:
+  attempts: 3            # total attempts (1 = no retry)
+  wait_seconds: 2        # initial backoff wait
+  max_wait_seconds: 30   # cap for exponential backoff
 
 mlflow:
-  experiment_name: "biometric_fusion_pipeline"  # Default experiment
-  # Set MLFLOW_TRACKING_URI env var to point at a remote server.
-  # Leave empty to use the local mlruns/ directory.
-  tracking_uri: ''   # e.g. http://mlflow-server:5000 or azureml
-  artifact_root: "azure://mlflow-artifacts@storageaccount.blob.core.windows.net/"  # Configurable
-
-
+  experiment_name: "biometric_fusion_pipeline"
+  tracking_uri: ''       # e.g. http://mlflow-server:5000 or azureml; leave empty for local mlruns/
+  artifact_root: "azure://mlflow-artifacts@storageaccount.blob.core.windows.net/"
 
 data_ingestion:
-  source: local  # local, azure_blob, adls
+  source: local          # local | azure_blob | adls
   local_path: data/raw
+  max_samples: null      # null = no limit; set integer to cap samples (useful for dev)
   azure:
-    account_url: ${keyvault:storage_account_url}  # KeyVault ref
+    account_url: ${keyvault:storage_account_url}
     container: multimodal-data
     use_keyvault: true
+    adls_filesystem: null  # ADLS Gen2 filesystem name (null = use blob container)
   batch_size: 1000
 
 pre_processing:
   output_dir: data/processed
   image_size: [224, 224]
+  use_ray_data: false    # false = one ray.remote per image (default); true = ray.data map_batches
+  map_batch_size: 256    # batch size for use_ray_data=true mode
+  output_storage: local  # local | azure_blob  (azure_blob writes processed parquet to ADLS)
   normalize:
     iris: [0.485, 0.456, 0.406]
     fingerprint: [0.485, 0.456, 0.406]
@@ -43,18 +50,25 @@ pre_processing:
     concurrency_groups: 4
 
 feature_eng:
-  fusion: concat  # concat, attention
+  fusion: concat         # concat | attention (attention not yet implemented)
   dropout: 0.5
+  streaming: false       # false = load full manifest into RAM; true = row-group streaming IterableDataset
 
 training:
   epochs: 50
   lr: 0.001
   batch_size: 32
-  optimizer: adamw
-  num_classes: 2
+  optimizer: adamw       # adam | adamw | sgd
+  num_classes: 45        # number of subject classes
   model_name: BiometricFusionModel
-  model_registry: local  # local, mlflow, azure_ml
+  model_registry: local  # local | mlflow | azure_ml
+  use_amp: false         # Automatic Mixed Precision — enable only when device=cuda
+  gradient_clip_val: 1.0 # null = no clipping
+  lr_scheduler: null     # null | cosine | onecycle
+  use_ray_train: false   # true = Ray TorchTrainer DDP (requires ray_cluster mode != local)
+  num_ray_workers: 2     # DDP worker count (only used when use_ray_train=true)
+  resume_from_checkpoint: null  # path to .pth checkpoint to resume from
 
 post_processing:
-  export_format: torchscript
-  storage: local  # local, azure_blob
+  export_format: torchscript   # torchscript | onnx
+  storage: local               # local | azure_blob
