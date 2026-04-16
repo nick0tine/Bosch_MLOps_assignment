@@ -32,9 +32,13 @@ COPY . .
 
 ENV PYTHONPATH=/app
 
+# Expose serve port (informational; actual binding is set in docker-compose /
+# docker run -p flag)
+EXPOSE 8000
+
 # Default: run with local source and standard config.
 # Override via docker run args, e.g.:
 #   docker run <image> training.epochs=10 data_ingestion.source=local
-COPY entrypoint.sh .
+# Note: entrypoint.sh is already copied above by "COPY . ."
 RUN chmod +x entrypoint.sh
 ENTRYPOINT ["./entrypoint.sh"]

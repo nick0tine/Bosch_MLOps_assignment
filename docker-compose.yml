@@ -1,36 +1,53 @@
 version: '3.8'
 services:
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.9.2
+    # Use absolute paths; named volumes always mount as directories — SQLite needs
+    # a file path inside a directory volume, not the volume root as the .db file.
+    command: mlflow server --host 0.0.0.0 --backend-store-uri sqlite:////mlflow/mlflow.db --default-artifact-root /mlflow-artifacts --port 5000
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow-data:/mlflow
+      - mlflow-artifacts:/mlflow-artifacts
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:5000/')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
   train:
     build: .
     environment:
-      - MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI}
+      # Default to the in-compose MLflow service if host env var is not set
+      - MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI:-http://mlflow:5000}
       - AZURE_STORAGE_CONNECTION_STRING=${AZURE_STORAGE_CONNECTION_STRING}
     command: train training.epochs=1 common.device=cpu
     volumes:
       - data:/app/data
       - outputs:/app/outputs
+    depends_on:
+      mlflow:
+        condition: service_healthy
 
   serve:
     build: .
     ports:
       - "8000:8000"
     command: serve
+    environment:
+      - MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+      - BIOMETRIC_MODEL_PATH=${BIOMETRIC_MODEL_PATH:-/app/outputs/model.pt}
     volumes:
       - outputs:/app/outputs
+    # Wait for train to fully complete (exit 0) before starting the server
     depends_on:
-      - train
-
-  mlflow:
-    image: ghcr.io/mlflow/mlflow:v2.9.2
-    command: mlflow server --host 0.0.0.0 --backend-store-uri ./mlflow.db --default-artifact-root ./mlflow-artifacts --port 5000
-    ports:
-      - "5000:5000"
-    volumes:
-      - mlflow-artifacts:/mlflow-artifacts
-      - mlflow-db:/mlflow.db
+      train:
+        condition: service_completed_successfully
 
 volumes:
   data:
   outputs:
-  mlflow-db:
+  mlflow-data:
   mlflow-artifacts:
