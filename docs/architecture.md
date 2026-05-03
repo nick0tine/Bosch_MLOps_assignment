@@ -21,7 +21,7 @@ flowchart TD
 
         S3["Stage 3 · Feature Engineering\nsrc/feature_eng/fusion.py\n─────────────────────────────\n• BiometricDataset (iris + fp → tensor)\n• Train / Val multimodal DataLoaders\n• Configurable img_size, normalisation"]
 
-        S4["Stage 4 · Training\nsrc/training/trainer.py\n─────────────────────────────\n• IrisNet + FingerprintNet + Fusion MLP\n• AdamW  ·  CrossEntropyLoss\n• Per-epoch metrics + throughput\n• Checkpoint best val_acc"]
+        S4["Stage 4 · Training\nsrc/training/trainer.py\n─────────────────────────────\n• IrisCNN (×2) + FingerprintNet + Fusion MLP\n• Adam  ·  CrossEntropyLoss\n• Per-epoch metrics (train_acc, val_acc)\n• Checkpoint best val_acc"]
 
         S5["Stage 5 · Post-processing\nsrc/post_processing/exporter.py\n─────────────────────────────\n• TorchScript / ONNX export\n• Registry push (see routing below)"]
 

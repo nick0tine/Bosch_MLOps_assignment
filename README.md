@@ -41,7 +41,14 @@ bosch_mlops_assignment/
 │   ├── training/           # Stage 4 trainer
 │   └── utils/              # logger, keyvault, ray
 ├── tests/           # 19 pytest
-├── docs/RUNBOOK.md  # Technical reference
+├── docs/
+│   ├── architecture.md          # Mermaid pipeline + Azure + MLflow diagrams
+│   ├── RUNBOOK.md               # Technical reference
+│   ├── COMPREHENSIVE_GUIDE.md   # Full guide Part 1 (foundations, setup, data)
+│   ├── COMPREHENSIVE_GUIDE_PART2.md  # Part 2 (models, training)
+│   ├── COMPREHENSIVE_GUIDE_PART3.md  # Part 3 (deployment, CI/CD, interview prep)
+│   ├── GUIDE_INDEX.md           # Navigation hub for all guide parts
+│   └── DOCUMENTATION_README.md # Docs overview
 ├── .github/workflows/ # CI/CD
 ├── Dockerfile
 └── requirements.txt
@@ -60,6 +67,7 @@ defaults:
 ```
 
 **CLI Overrides**:
+
 ```bash
 # Single param
 python scripts/train.py training.epochs=50 training.lr=1e-4
@@ -98,16 +106,18 @@ pytest tests/ -v  # 19/19 ✅
 ## 🐳 Docker & docker-compose
 
 **Build & Run:**
+
 ```bash
 cp .env.example .env  # Optional vars
 docker-compose build
 docker-compose up train    # E2E pipeline (MLflow auto)
-docker-compose up serve    # FastAPI: http://localhost:8000/docs  
+docker-compose up serve    # FastAPI: http://localhost:8000/docs
 docker-compose up          # Full stack: train+serve+mlflow UI:5000
 docker-compose down -v     # Cleanup
 ```
 
 **Docker Run:**
+
 ```bash
 docker build -t bosch-mlops .
 docker run bosch-mlops train epochs=2
@@ -117,6 +127,7 @@ docker run bosch-mlops serve  # Port 8000
 ## 🌐 Serving w/ FastAPI
 
 **Local:**
+
 ```bash
 pip install fastapi uvicorn
 uvicorn scripts.serve:app --reload --port 8000
@@ -140,6 +151,7 @@ curl -X POST http://localhost:8000/predict -F "images=..."
 ## 📊 Data
 
 Flat representatives (first BMP/subject):
+
 ```
 data/raw/
 ├── fingerprint/001.bmp
@@ -150,6 +162,7 @@ data/raw/
 ## 🎯 Training
 
 Keras notebook replica:
+
 - FP: MobileNetV2 128×128 RGB
 - Iris L/R: CNN 64×64 grayscale
 - Concat fusion → classifier

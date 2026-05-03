@@ -22,11 +22,11 @@
 12. [Azure Key Vault Integration](#12-azure-key-vault-integration)
 13. [Infrastructure (infra/azure/)](#13-infrastructure-infraazure)
 14. [CI/CD Pipelines (.github/workflows/)](#14-cicd-pipelines-githubworkflows)
-16. [Tests](#16-tests)
-17. [Secrets & Environment Variables Reference](#17-secrets--environment-variables-reference)
-18. [Common Runbook Scenarios](#18-common-runbook-scenarios)
-19. [Performance & Scalability Notes](#19-performance--scalability-notes)
-20. [Learning Resources](#20-learning-resources)
+15. [Tests](#16-tests)
+16. [Secrets & Environment Variables Reference](#17-secrets--environment-variables-reference)
+17. [Common Runbook Scenarios](#18-common-runbook-scenarios)
+18. [Performance & Scalability Notes](#19-performance--scalability-notes)
+19. [Learning Resources](#20-learning-resources)
 
 ---
 
@@ -134,7 +134,7 @@ $env:PYTHONPATH = '.'        # Windows PowerShell
 | Package                  | Purpose                                   | Why chosen                                               |
 | ------------------------ | ----------------------------------------- | -------------------------------------------------------- |
 | `torch>=2.0`             | Training, model definition                | Best ecosystem for custom architectures                  |
-| `torchvision>=0.15`      | ResNet18 pretrained weights               | ImageNet backbone for iris/fp                            |
+| `torchvision>=0.15`      | MobileNetV2 pretrained weights            | ImageNet backbone for fingerprint (FingerprintNet)       |
 | `hydra-core>=1.3`        | Config composition + CLI overrides        | Avoids argparse boilerplate, supports structured configs |
 | `ray[data]>=2.10`        | Parallel preprocessing                    | Scales to multi-node without code change                 |
 | `pyarrow>=14`            | Parquet manifest I/O                      | Columnar, fast random access, language-agnostic          |
@@ -211,7 +211,7 @@ python scripts/train.py --cfg job
 | `pre_processing.output_dir`        | `data/processed`                  | Parquet manifest destination                   |
 | `pre_processing.image_size`        | `[224, 224]`                      | Resize target for transforms                   |
 | `training.epochs`                  | `50`                              | Full training epochs                           |
-| `training.lr`                      | `0.001`                           | AdamW learning rate                            |
+| `training.lr`                      | `0.001`                           | Adam learning rate                             |
 | `training.batch_size`              | `32`                              | DataLoader batch size                          |
 | `training.num_classes`             | `2`                               | Number of identity classes                     |
 | `training.model_name`              | `BiometricFusionModel`            | MLflow/Azure ML registry name                  |
@@ -417,7 +417,7 @@ this means `root_dir / absolute_path` will silently give wrong paths.
 2. create_dataloaders(manifest_path, ...)
 3. build_model(num_classes) → BiometricFusionModel.to(device)
    self._last_model = model   # exposed to Stage 5 exporter
-4. optimizer = AdamW(model.parameters(), lr=lr)
+4. optimizer = Adam(model.parameters(), lr=lr)
 5. criterion = CrossEntropyLoss()
 6. torch.backends.cudnn.deterministic = True   (reproducibility)
 7. mlflow.set_tracking_uri(MLFLOW_TRACKING_URI env)  if set
@@ -848,8 +848,8 @@ The workflow file is already committed — CI activates on the next push.
 
 ### 14.5 Trigger conditions
 
-| Event          | Branches          | What runs                             |
-| -------------- | ----------------- | ------------------------------------- |
+| Event          | Branches              | What runs                             |
+| -------------- | --------------------- | ------------------------------------- |
 | `push`         | `main`, `development` | Full lint + test + dry-run            |
 | `pull_request` | `main`, `development` | Same — blocks merge if any step fails |
 
